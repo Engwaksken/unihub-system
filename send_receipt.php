@@ -5,6 +5,7 @@ require_once 'config/db.php';
 require_once __DIR__ . '/includes/invoice_payments.php';
 require_once 'email-function.php';
 require_once __DIR__ . '/includes/stamp.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 header('Content-Type: application/json; charset=utf-8');
 requireApiLogin();
@@ -541,6 +542,7 @@ try {
     $sharedCss = loadSharedStyleCss();
     $pdfCss    = receiptPdfFallbackCss();
 
+    $printLayout = printLayout(getSettings(), 'receipt');
     ob_start();
     ?>
 <!DOCTYPE html>
@@ -556,6 +558,7 @@ try {
         .uh-company-name{color:<?= h($brandPrimaryColor) ?>!important}
         .uh-company-tagline{color:<?= h($brandAccentColor) ?>!important}
         .uh-company-muted{color:#475569!important}
+        <?= printLayoutPdfCss($printLayout) ?>
     </style>
 </head>
 <body>
@@ -836,7 +839,7 @@ try {
 
     $dompdf = new \Dompdf\Dompdf($options);
     $dompdf->loadHtml($html);
-    $dompdf->setPaper('A4', 'portrait');
+    printLayoutApplyToDompdf($dompdf, $printLayout);
     $dompdf->render();
 
     $pdfOutput = $dompdf->output();

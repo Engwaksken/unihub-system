@@ -2,6 +2,7 @@
 require_once 'config/db.php';
 requireLogin();
 require_once __DIR__ . '/includes/invoice_payments.php';
+require_once __DIR__ . '/includes/print_layout.php';
 require_once __DIR__ . '/includes/stamp.php';
 
 $cfg = getSettings();
@@ -109,6 +110,7 @@ $paymentMethod = ucwords(str_replace('_', ' ', (string)($rcp['payment_method'] ?
     <button class="btn btn-outline" onclick="window.print()"><i class="fas fa-print"></i> Print Receipt</button>
 </div>
 
+<style><?= printLayoutCss(printLayout(getSettings(), 'receipt')) ?></style>
 <!-- Receipt paper -->
 <div class="uh-paper">
 

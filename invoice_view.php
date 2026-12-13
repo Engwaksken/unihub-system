@@ -2,6 +2,7 @@
 require_once 'config/db.php';
 requireLogin();
 require_once 'includes/invoice_payments.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 $cfg = getSettings();
 $pdo = getDB();
@@ -215,6 +216,7 @@ $payment   = invoicePaymentSummary((float)$inv['total'], invoicePaidTotal($pdo, 
     <?php endif; ?>
 </div>
 
+<style><?= printLayoutCss(printLayout(getSettings(), 'invoice')) ?></style>
 <!-- Invoice paper -->
 <div class="uh-paper">
     <div class="uh-watermark" aria-hidden="true"><img src="<?= h($logoPath) ?>" alt=""></div>

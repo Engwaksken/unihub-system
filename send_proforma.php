@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once 'config/db.php';
 require_once 'email-function.php';
 require_once __DIR__ . '/includes/proforma.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -101,6 +102,7 @@ try {
     $pdfCss = require __DIR__ . '/includes/invoice_pdf_css.php';
     $fmtDate = static fn(string $d): string => date('d M, Y', strtotime($d));
 
+    $printLayout = printLayout(getSettings(), 'invoice');
     ob_start();
     ?>
 <!DOCTYPE html>
@@ -112,6 +114,7 @@ try {
         <?= $pdfCss ?>
         .uh-header{background:#fff!important;border-bottom:2px solid <?= h($brandPrimaryColor) ?>}
         .uh-doc-badge{background:<?= h($brandAccentColor) ?>;font-size:14px}
+        <?= printLayoutPdfCss($printLayout) ?>
     </style>
 </head>
 <body>
@@ -296,7 +299,7 @@ try {
 
     $dompdf = new \Dompdf\Dompdf($options);
     $dompdf->loadHtml($html);
-    $dompdf->setPaper('A4', 'portrait');
+    printLayoutApplyToDompdf($dompdf, $printLayout);
     $dompdf->render();
 
     $pdfDir = __DIR__ . '/uploads/proformas';

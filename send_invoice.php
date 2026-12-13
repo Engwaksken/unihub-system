@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once 'config/db.php';
 require_once 'email-function.php';
 require_once 'includes/invoice_payments.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 header('Content-Type: application/json; charset=utf-8');
 requireApiLogin();
@@ -180,6 +181,7 @@ try {
 
     $pdfCss = require __DIR__ . '/includes/invoice_pdf_css.php';
 
+    $printLayout = printLayout(getSettings(), 'invoice');
     ob_start();
     ?>
 <!DOCTYPE html>
@@ -194,6 +196,7 @@ try {
         .uh-header{background:#fff!important;border-bottom:2px solid <?= h($brandPrimaryColor) ?>}
         .uh-wordmark-main{color:<?= h($brandPrimaryColor) ?>!important}
         .uh-company-tagline{color:<?= h($brandAccentColor) ?>!important}
+        <?= printLayoutPdfCss($printLayout) ?>
     </style>
 </head>
 <body>
@@ -468,7 +471,7 @@ try {
 
     $dompdf = new \Dompdf\Dompdf($options);
     $dompdf->loadHtml($html);
-    $dompdf->setPaper('A4', 'portrait');
+    printLayoutApplyToDompdf($dompdf, $printLayout);
     $dompdf->render();
 
     $pdfOutput = $dompdf->output();
