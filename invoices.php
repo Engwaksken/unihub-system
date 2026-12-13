@@ -208,32 +208,6 @@ include 'includes/header.php';
     margin-bottom: 16px;
 }
 
-.invoice-filter-bar {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 14px;
-}
-
-.invoice-search-wrap {
-    position: relative;
-    min-width: 260px;
-    flex: 1;
-}
-
-.invoice-search-wrap i {
-    position: absolute;
-    left: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-muted);
-}
-
-.invoice-search-wrap input {
-    padding-left: 38px;
-}
-
 .invoice-client-box {
     display: flex;
     flex-direction: column;
@@ -413,14 +387,13 @@ include 'includes/header.php';
 <?php endif; ?>
 
 <div class="card">
-    <form class="period-filter" method="get"><label>Issued from <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8') ?>"></label><label>To <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8') ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="invoices.php">Clear</a></form>
-    <div class="invoice-filter-bar">
-        <div class="invoice-search-wrap">
+    <div class="filter-bar">
+        <div class="filter-search">
             <i class="fas fa-search"></i>
             <input type="text" class="search-input" id="inv-search" placeholder="Search invoices, clients, emails or orders...">
         </div>
 
-        <select id="inv-status-filter" class="search-input" style="max-width:180px">
+        <select id="inv-status-filter" class="search-input" aria-label="Status">
             <option value="">All Statuses</option>
             <option value="unpaid">Unpaid</option>
             <option value="partial">Partial</option>
@@ -428,6 +401,7 @@ include 'includes/header.php';
             <option value="overdue">Overdue</option>
             <option value="cancelled">Cancelled</option>
         </select>
+        <form class="period-filter" method="get"><label>Issued from <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8') ?>"></label><label>To <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8') ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="invoices.php">Clear</a></form>
     </div>
     <nav class="users-pagination" aria-label="Invoice pages"><?php if ($page > 1): ?><a class="btn btn-ghost btn-sm" href="<?= h('invoices.php?' . http_build_query(['date_from'=>$dateFrom,'date_to'=>$dateTo,'page'=>$page-1])) ?>">Previous</a><?php endif; ?><span class="users-page-info">Page <?= $page ?> of <?= $totalPages ?> · <?= $totalInvoices ?> invoices</span><?php if ($page < $totalPages): ?><a class="btn btn-ghost btn-sm" href="<?= h('invoices.php?' . http_build_query(['date_from'=>$dateFrom,'date_to'=>$dateTo,'page'=>$page+1])) ?>">Next</a><?php endif; ?></nav>
 

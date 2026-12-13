@@ -22,6 +22,28 @@ $stats = $pdo->query("
             WHERE i.status IN ('unpaid', 'partial', 'overdue')) AS total_outstanding
 ")->fetch(PDO::FETCH_ASSOC);
 
+$paidInvoices = $pdo->query("
+    SELECT COUNT(*) AS total_count, COALESCE(SUM(total), 0) AS amount
+    FROM invoices
+    WHERE status = 'paid'
+")->fetch(PDO::FETCH_ASSOC);
+
+// Active orders that never had an invoice, valued with the same formula as Order::generateInvoice().
+$notInvoiced = $pdo->query("
+    SELECT COUNT(*) AS total_count,
+           COALESCE(SUM(t.subtotal + t.tax - IF(t.discount_type = 'percent', t.subtotal * t.discount_value / 100, t.discount_value)), 0) AS amount
+    FROM (
+        SELECT o.id, o.discount_type, COALESCE(o.discount_value, 0) AS discount_value,
+               COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS subtotal,
+               COALESCE(SUM(oi.quantity * oi.unit_price * COALESCE(oi.tax_rate, 0) / 100), 0) AS tax
+        FROM orders o
+        LEFT JOIN order_items oi ON oi.order_id = o.id
+        WHERE o.status <> 'cancelled'
+          AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.order_id = o.id)
+        GROUP BY o.id, o.discount_type, o.discount_value
+    ) t
+")->fetch(PDO::FETCH_ASSOC);
+
 $recent_orders = $pdo->query("
     SELECT o.*, c.name AS client_name
     FROM orders o
@@ -76,6 +98,30 @@ include 'includes/header.php';
             open invoice<?= (int)($stats['unpaid_count'] ?? 0) !== 1 ? 's' : '' ?>
         </div>
         <div class="stat-icon"><i class="fas fa-circle-exclamation"></i></div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-label">Paid Invoices</div>
+        <div class="stat-value" style="font-size:1.3rem;color:var(--green)">
+            <?= formatMoney((float)$paidInvoices['amount'], $cfg['currency_symbol'] ?? 'UGX ') ?>
+        </div>
+        <div class="stat-sub">
+            <?= number_format((int)$paidInvoices['total_count']) ?>
+            invoice<?= (int)$paidInvoices['total_count'] !== 1 ? 's' : '' ?> paid in full
+        </div>
+        <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-label">Not Invoiced</div>
+        <div class="stat-value" style="font-size:1.3rem">
+            <?= formatMoney((float)$notInvoiced['amount'], $cfg['currency_symbol'] ?? 'UGX ') ?>
+        </div>
+        <div class="stat-sub">
+            <?= number_format((int)$notInvoiced['total_count']) ?>
+            order<?= (int)$notInvoiced['total_count'] !== 1 ? 's' : '' ?> without an invoice
+        </div>
+        <div class="stat-icon"><i class="fas fa-file-circle-plus"></i></div>
     </div>
 </div>
 
