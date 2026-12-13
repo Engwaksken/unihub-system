@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
 
 $pageTitle = 'Dashboard';
 $cfg = getSettings();

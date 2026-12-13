@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
+requireLogin();
 require_once __DIR__ . '/email-function.php';
 
 $pdo = getDB();

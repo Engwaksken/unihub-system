@@ -7,6 +7,7 @@ require_once 'email-function.php';
 require_once __DIR__ . '/includes/stamp.php';
 
 header('Content-Type: application/json; charset=utf-8');
+requireApiLogin();
 
 if (!function_exists('jsonResponse')) {
     function jsonResponse(array $payload, int $status = 200): void

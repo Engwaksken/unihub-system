@@ -159,6 +159,23 @@ function requireApiLogin(): void
     }
 }
 
+/**
+ * Stop a page request unless the user is logged in. Call it before the page reads or changes any data;
+ * the check in includes/header.php runs too late to protect form and JSON handling.
+ */
+function requireLogin(): void
+{
+    if (!empty($_SESSION['user_id'])) {
+        return;
+    }
+    // Scripts send JSON or load one record with ?get=ID; they need an error, not the login page.
+    if (isset($_GET['get']) || stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') === 0) {
+        requireApiLogin();
+    }
+    header('Location: login.php');
+    exit;
+}
+
 function formatMoney(float $amount, string $symbol = 'UGX'): string
 {
     return $symbol . ' ' . number_format($amount, 0, '.', ',');

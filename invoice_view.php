@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
 require_once 'includes/invoice_payments.php';
 
 $cfg = getSettings();

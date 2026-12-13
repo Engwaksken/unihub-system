@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
 require_once __DIR__ . '/includes/invoice_payments.php';
 require_once __DIR__ . '/includes/stamp.php';
 
