@@ -2,6 +2,7 @@
 require_once 'config/db.php';
 requireLogin();
 require_once __DIR__ . '/includes/proforma.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 $cfg = getSettings();
 $pdo = getDB();
@@ -70,6 +71,7 @@ $bankAccNo   = $cfg['account_number'] ?? ($cfg['bank_account_number'] ?? '');
     <?php endif; ?>
 </div>
 
+<style><?= printLayoutCss(printLayout(getSettings(), 'invoice')) ?></style>
 <!-- Proforma paper -->
 <div class="uh-paper">
     <div class="uh-watermark" aria-hidden="true"><img src="<?= h($logoPath) ?>" alt=""></div>

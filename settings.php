@@ -2,6 +2,7 @@
 require_once 'config/db.php';
 requireLogin();
 require_once __DIR__ . '/includes/stamp.php';
+require_once __DIR__ . '/includes/print_layout.php';
 
 $pdo = getDB();
 
@@ -45,9 +46,11 @@ $requiredKeys = [
     'brand_primary_color','brand_accent_color','brand_font_family',
     'auto_reminders_enabled','reminder_interval_days'
 ];
+foreach (PRINT_DOCUMENT_TYPES as $printType) $requiredKeys = array_merge($requiredKeys, array_keys(printLayoutDefaults($printType)));
 
 ensureSettingsKeys($pdo, $requiredKeys);
 $canManageEfris = strtolower((string)($_SESSION['user_role'] ?? '')) === 'admin';
+$canManagePrint = $canManageEfris; // print layout is admin-only too
 $storedEfrisSettings = getSettings();
 
 $success = '';
@@ -230,6 +233,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'efris_branch_id' => $efrisBranchId,
                 'efris_device_id' => $efrisDeviceId,
             ] as $key => $value) saveSetting($pdo, $key, $value);
+        }
+        if ($canManagePrint) {
+            foreach (PRINT_DOCUMENT_TYPES as $printType) {
+                foreach (['paper_size', 'orientation', 'margins', 'scale'] as $field) {
+                    saveSetting($pdo, "{$printType}_{$field}", printLayoutClean($printType, $field, $_POST["{$printType}_{$field}"] ?? ''));
+                }
+            }
         }
         $pdo->commit();
 
@@ -429,59 +439,109 @@ include 'includes/header.php';
     </div>
 
     <!-- Invoice & Receipt -->
+    <!-- Invoice & Receipt -->
     <div class="settings-card settings-panel" id="settings-invoice" role="tabpanel" hidden>
         <div class="settings-card-header">
             <span class="settings-card-title">Invoice &amp; Receipt Settings</span>
         </div>
         <div class="settings-card-body">
-            <div class="form-grid">
+            <h3 class="settings-subhead">Numbering</h3>
+            <div class="form-grid settings-grid-3">
                 <div class="form-group">
                     <label>Invoice Prefix</label>
-                    <input type="text" name="invoice_prefix"
-                           value="<?= h(setting_value($settings,'invoice_prefix','INV')) ?>">
-                </div>
-                <div class="form-group">
-                    <label>Order Prefix</label>
-                    <input type="text" name="order_prefix"
-                           value="<?= h(setting_value($settings,'order_prefix','ORD')) ?>">
+                    <input type="text" name="invoice_prefix" value="<?= h(setting_value($settings,'invoice_prefix','INV')) ?>">
                 </div>
                 <div class="form-group">
                     <label>Receipt Prefix</label>
-                    <input type="text" name="receipt_prefix"
-                           value="<?= h(setting_value($settings,'receipt_prefix','RCP')) ?>">
+                    <input type="text" name="receipt_prefix" value="<?= h(setting_value($settings,'receipt_prefix','RCP')) ?>">
                 </div>
                 <div class="form-group">
-                    <label>Payment Terms (Days)</label>
-                    <input type="number" name="payment_terms" min="0"
-                           value="<?= h(setting_value($settings,'payment_terms','30')) ?>">
+                    <label>Order Prefix</label>
+                    <input type="text" name="order_prefix" value="<?= h(setting_value($settings,'order_prefix','ORD')) ?>">
                 </div>
+            </div>
+
+            <h3 class="settings-subhead">Money &amp; tax</h3>
+            <div class="form-grid settings-grid-4">
                 <div class="form-group">
                     <label>Currency</label>
-                    <input type="text" name="currency"
-                           value="<?= h(setting_value($settings,'currency','UGX')) ?>">
+                    <input type="text" name="currency" value="<?= h(setting_value($settings,'currency','UGX')) ?>">
                 </div>
                 <div class="form-group">
                     <label>Currency Symbol</label>
-                    <input type="text" name="currency_symbol"
-                           value="<?= h(setting_value($settings,'currency_symbol','UGX')) ?>">
+                    <input type="text" name="currency_symbol" value="<?= h(setting_value($settings,'currency_symbol','UGX')) ?>">
                 </div>
                 <div class="form-group">
                     <label>VAT Rate (%)</label>
-                    <input type="number" name="vat_rate" min="0" step="0.01"
-                           value="<?= h(setting_value($settings,'vat_rate','18')) ?>">
+                    <input type="number" name="vat_rate" min="0" step="0.01" value="<?= h(setting_value($settings,'vat_rate','18')) ?>">
                 </div>
+                <div class="form-group">
+                    <label>Payment Terms (Days)</label>
+                    <input type="number" name="payment_terms" min="0" value="<?= h(setting_value($settings,'payment_terms','30')) ?>">
+                </div>
+            </div>
+
+            <h3 class="settings-subhead">Payment instructions &amp; reminders</h3>
+            <div class="form-grid">
                 <div class="form-group settings-full-col">
                     <label>Invoice Footer / Payment Instructions</label>
                     <textarea name="invoice_footer"><?= h(setting_value($settings,'invoice_footer')) ?></textarea>
                 </div>
                 <div class="form-group settings-full-col">
-                    <label><input type="checkbox" name="auto_reminders_enabled" value="1" <?= setting_value($settings, 'auto_reminders_enabled') !== '0' ? 'checked' : '' ?>> Automatically email payment reminders to clients with pending invoices</label>
+                    <label class="settings-check"><input type="checkbox" name="auto_reminders_enabled" value="1" <?= setting_value($settings, 'auto_reminders_enabled') !== '0' ? 'checked' : '' ?>> Automatically email payment reminders to clients with pending invoices</label>
                 </div>
                 <div class="form-group">
                     <label for="reminder_interval_days">Reminder Interval (Days)</label>
                     <input type="number" id="reminder_interval_days" name="reminder_interval_days" min="1"
                            value="<?= h(setting_value($settings, 'reminder_interval_days') !== '' ? setting_value($settings, 'reminder_interval_days') : '7') ?>">
                 </div>
+            </div>
+
+            <h3 class="settings-subhead">Print &amp; PDF layout</h3>
+            <p class="settings-help">Used when printing from the invoice, proforma and receipt pages, and for the PDFs attached to emails.<?php if (!$canManagePrint): ?> <strong>Only an admin can change these.</strong><?php endif; ?></p>
+            <div class="print-layout-grid">
+            <?php foreach (['invoice' => 'Invoices &amp; proforma invoices', 'receipt' => 'Receipts'] as $printType => $printTitle):
+                $layout = printLayout($settings, $printType); ?>
+                <fieldset class="print-layout-card" data-print-type="<?= $printType ?>" <?= $canManagePrint ? '' : 'disabled' ?>>
+                    <legend><?= $printTitle ?></legend>
+                    <div class="print-layout-fields">
+                        <div class="form-group">
+                            <label for="<?= $printType ?>_paper_size">Paper size</label>
+                            <select id="<?= $printType ?>_paper_size" name="<?= $printType ?>_paper_size">
+                                <?php foreach (PRINT_PAPER_SIZES as $key => $paper): ?>
+                                    <option value="<?= h($key) ?>" data-w="<?= $paper['mm'][0] ?>" data-h="<?= $paper['mm'][1] ?>" <?= $layout['size'] === $key ? 'selected' : '' ?>><?= h($paper['label']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <span class="print-layout-label">Orientation</span>
+                            <div class="print-orientation">
+                                <?php foreach (PRINT_ORIENTATIONS as $key => $label): ?>
+                                    <label><input type="radio" name="<?= $printType ?>_orientation" value="<?= $key ?>" <?= $layout['orientation'] === $key ? 'checked' : '' ?>> <?= $label ?></label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="<?= $printType ?>_margins">Margins</label>
+                            <select id="<?= $printType ?>_margins" name="<?= $printType ?>_margins">
+                                <?php foreach (PRINT_MARGINS as $key => $margin): ?>
+                                    <option value="<?= $key ?>" data-mm="<?= $margin['mm'] ?>" <?= $layout['margins'] === $key ? 'selected' : '' ?>><?= h($margin['label']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="<?= $printType ?>_scale">Content size</label>
+                            <select id="<?= $printType ?>_scale" name="<?= $printType ?>_scale">
+                                <?php foreach (PRINT_SCALES as $key => $label): ?>
+                                    <option value="<?= $key ?>" <?= $layout['scale_key'] === (string)$key ? 'selected' : '' ?>><?= h($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="print-preview" aria-hidden="true"><div class="print-preview-page"><div class="print-preview-area"><span></span><span></span><span></span><span></span></div></div></div>
+                    <p class="print-preview-caption" aria-live="polite"></p>
+                </fieldset>
+            <?php endforeach; ?>
             </div>
         </div>
     </div>
@@ -523,8 +583,48 @@ include 'includes/header.php';
 
 <style>
 .settings-tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:18px}.settings-tab{flex:0 0 auto;padding:12px 16px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-muted);font:inherit;font-weight:600;cursor:pointer}.settings-tab.active{color:var(--navy);border-bottom-color:var(--gold)}.settings-panel[hidden]{display:none!important}
+#settings-invoice{grid-column:1 / -1}
+.settings-subhead{margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--border);color:var(--navy);font-size:.95rem;font-weight:700}
+.settings-card-body > .settings-subhead:first-child{margin-top:0;padding-top:0;border-top:0}
+.settings-grid-3{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}.settings-grid-4{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.settings-help{margin:-4px 0 14px;color:var(--text-muted);font-size:.84rem}
+.settings-check{display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font-size:.88rem!important;color:var(--text)!important}.settings-check input{width:auto}
+.print-layout-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}
+.print-layout-card{display:grid;grid-template-columns:1fr 130px;gap:6px 18px;align-items:start;margin:0;padding:16px;border:1px solid var(--border);border-radius:var(--radius);min-width:0}
+.print-layout-card legend{padding:0 6px;color:var(--navy);font-weight:700;font-size:.9rem}
+.print-layout-card[disabled]{opacity:.7}
+.print-layout-fields{display:grid;gap:12px;min-width:0}
+.print-layout-label{font-size:.78rem;font-weight:600;color:var(--text-muted);letter-spacing:.4px;text-transform:uppercase}
+.print-orientation{display:flex;gap:8px;flex-wrap:wrap}.print-orientation label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-size:.86rem;text-transform:none;letter-spacing:0;color:var(--text)}.print-orientation input{width:auto;margin:0}.print-orientation label:has(input:checked){border-color:var(--gold);background:var(--gold-dim)}
+.print-preview{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:center;height:170px}
+.print-preview-page{background:#fff;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.12);box-sizing:border-box;transition:width .2s,height .2s,padding .2s}
+.print-preview-area{height:100%;border:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:5px;padding:5px;box-sizing:border-box;overflow:hidden}
+.print-preview-area span{display:block;height:5px;border-radius:2px;background:#e2e8f0}.print-preview-area span:first-child{width:45%;height:9px;background:var(--gold)}.print-preview-area span:nth-child(3){width:80%}.print-preview-area span:last-child{width:60%}
+.print-preview-caption{grid-column:1 / -1;margin:4px 0 0;color:var(--text-muted);font-size:.8rem}
+@media (max-width:520px){.print-layout-card{grid-template-columns:1fr}.print-preview{grid-column:1;grid-row:auto;height:150px}}
 </style>
 <script>
+// Paper preview: draws the chosen paper, orientation and margins to scale.
+document.querySelectorAll('.print-layout-card').forEach(card => {
+    const type = card.dataset.printType;
+    const page = card.querySelector('.print-preview-page');
+    const caption = card.querySelector('.print-preview-caption');
+    const draw = () => {
+        const paper = card.querySelector(`[name="${type}_paper_size"]`).selectedOptions[0];
+        const landscape = card.querySelector(`[name="${type}_orientation"]:checked`)?.value === 'landscape';
+        const margin = Number(card.querySelector(`[name="${type}_margins"]`).selectedOptions[0].dataset.mm);
+        let w = Number(paper.dataset.w), h = Number(paper.dataset.h);
+        if (landscape) [w, h] = [h, w];
+        const px = Math.min(120 / w, 160 / h);
+        page.style.width = `${w * px}px`; page.style.height = `${h * px}px`; page.style.padding = `${Math.max(2, margin * px)}px`;
+        const scale = card.querySelector(`[name="${type}_scale"]`);
+        const fit = Math.min(1, (w - 2 * margin) / (210 - 2 * 6.35));
+        const size = scale.value === 'auto' ? Math.round(fit * 100) : Number(scale.value);
+        caption.textContent = `${paper.value} ${landscape ? 'landscape' : 'portrait'}, ${Math.round(margin)} mm margins, content at ${size}%.`;
+    };
+    card.addEventListener('change', draw);
+    draw();
+});
 (function () {
     const tabs = [...document.querySelectorAll('.settings-tab')];
     tabs.forEach(tab => tab.addEventListener('click', () => {
