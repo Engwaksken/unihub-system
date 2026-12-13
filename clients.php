@@ -140,7 +140,7 @@ include 'includes/header.php';
                     <td style="color:var(--text-dim);font-size:.8rem"><?= $i + 1 ?></td>
                     <td><strong><?= htmlspecialchars($c['name']) ?></strong></td>
                     <td><?= htmlspecialchars($c['company'] ?: '—') ?></td>
-                    <td><?= htmlspecialchars($c['email'] ?: '—') ?></td>
+                    <td><?= str_replace('@', '@<wbr>', htmlspecialchars($c['email'] ?: '—')) ?></td>
                     <td><?= htmlspecialchars($c['phone'] ?: '—') ?></td>
                     <td>
                         <span class="badge badge-invoiced">
@@ -179,7 +179,6 @@ include 'includes/header.php';
 
 <script>
 document.getElementById('client-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#clients-table tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));});
-document.getElementById('select-all-clients')?.addEventListener('change', e => document.querySelectorAll('.client-bulk-select').forEach(box => box.checked = e.target.checked));
 document.getElementById('delete-selected-clients')?.addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('.client-bulk-select:checked')].map(box => Number(box.value));
     if (!ids.length) return showToast('Select at least one client.', 'error');

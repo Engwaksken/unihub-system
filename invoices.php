@@ -242,7 +242,7 @@ include 'includes/header.php';
 
 .invoice-actions {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
 }
 
@@ -377,25 +377,6 @@ include 'includes/header.php';
     display: none;
 }
 
-.sign-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: .78rem;
-    padding: 6px 10px;
-    border-radius: 999px;
-    font-weight: 600;
-}
-
-.sign-status.signed {
-    background: rgba(16,185,129,.12);
-    color: #047857;
-}
-
-.sign-status.unsigned {
-    background: rgba(245,158,11,.12);
-    color: #b45309;
-}
 </style>
 
 <div class="section-header invoice-toolbar">
@@ -458,16 +439,12 @@ include 'includes/header.php';
                     <th><input type="checkbox" id="select-all-invoices" aria-label="Select all invoices on this page"></th>
                     <th>Invoice #</th>
                     <th>Client</th>
-                    <th>Order</th>
-                    <th>Issued</th>
-                    <th>Due</th>
+                    <th>Dates</th>
                     <th>Total</th>
-                    <th>Paid</th>
                     <th>Balance</th>
                     <th>Status</th>
                     <th>Payments</th>
-                    <th>Signature</th>
-                    <th style="min-width:340px">Actions</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -500,6 +477,7 @@ include 'includes/header.php';
                             <a href="invoice_view.php?id=<?= $invoiceId ?>" style="color:var(--gold);font-weight:600;text-decoration:none">
                                 <?= htmlspecialchars($invoiceNumber) ?>
                             </a>
+                            <small class="cell-sub">Order <?= htmlspecialchars($inv['order_number'] ?? '-') ?></small>
                         </td>
 
                         <td>
@@ -509,33 +487,18 @@ include 'includes/header.php';
                                 </span>
                                 <?php if (!empty($inv['client_email'])): ?>
                                     <small style="color:var(--text-muted)">
-                                         <?= htmlspecialchars($inv['client_email']) ?>
+                                         <?= str_replace('@', '@<wbr>', htmlspecialchars($inv['client_email'])) ?>
                                     </small>
                                 <?php endif; ?>
                             </div>
                         </td>
 
-                        <td style="font-size:.86rem;color:var(--text-muted)">
-                            <?= htmlspecialchars($inv['order_number'] ?? '-') ?>
+                        <td class="nowrap">
+                            <span class="cell-line"><span class="cell-key">Issued</span> <?= !empty($inv['issued_date']) ? date('d/m/Y', strtotime($inv['issued_date'])) : '-' ?></span>
+                            <span class="cell-line"><span class="cell-key">Due</span> <?= !empty($inv['due_date']) ? date('d/m/Y', strtotime($inv['due_date'])) : '-' ?></span>
                         </td>
 
-                        <td>
-                            <?php if (!empty($inv['issued_date'])): ?>
-                                <?= htmlspecialchars(date('d/m/Y', strtotime($inv['issued_date']))) ?>
-                            <?php else: ?>
-                                -
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
-                            <?php if (!empty($inv['due_date'])): ?>
-                                <?= htmlspecialchars(date('d/m/Y', strtotime($inv['due_date']))) ?>
-                            <?php else: ?>
-                                -
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
+                        <td class="nowrap">
                             <strong>
                                 <?= function_exists('formatMoney')
                                     ? formatMoney($invoiceTotal, $cfg['currency_symbol'] ?? 'UGX ')
@@ -543,13 +506,14 @@ include 'includes/header.php';
                             </strong>
                         </td>
 
-                        <td><?= formatMoney($payment['paid'], $cfg['currency_symbol'] ?? 'UGX ') ?></td>
-
-                        <td>
+                        <td class="nowrap">
                             <?php if (in_array($status, INVOICE_CLOSED_STATUSES, true)): ?>
                                 -
                             <?php else: ?>
                                 <strong><?= formatMoney($payment['balance'], $cfg['currency_symbol'] ?? 'UGX ') ?></strong>
+                            <?php endif; ?>
+                            <?php if ($payment['paid'] > 0): ?>
+                                <small class="cell-sub">Paid <?= formatMoney($payment['paid'], $cfg['currency_symbol'] ?? 'UGX ') ?></small>
                             <?php endif; ?>
                         </td>
 
@@ -557,6 +521,7 @@ include 'includes/header.php';
                             <span class="badge badge-<?= htmlspecialchars($status) ?>">
                                 <?= ucfirst(htmlspecialchars($status)) ?>
                             </span>
+                            <small class="cell-sub"><?= $isSigned ? 'Signed' . (!empty($inv['authorized_name']) ? ' by ' . htmlspecialchars($inv['authorized_name']) : '') : 'Not signed' ?></small>
                         </td>
 
                         <td>
@@ -584,23 +549,6 @@ include 'includes/header.php';
                                 </button>
                             <?php elseif ($receiptId <= 0): ?>
                                 <span style="color:var(--text-dim);font-size:.82rem">-</span>
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
-                            <?php if ($isSigned): ?>
-                                <span class="sign-status signed">
-                                    Signed
-                                </span>
-                                <?php if (!empty($inv['authorized_name'])): ?>
-                                    <div style="margin-top:6px;font-size:.82rem;color:var(--text-muted)">
-                                        <?= htmlspecialchars($inv['authorized_name']) ?>
-                                    </div>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <span class="sign-status unsigned">
-                                    Not signed
-                                </span>
                             <?php endif; ?>
                         </td>
 
@@ -643,7 +591,7 @@ include 'includes/header.php';
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="13">
+                    <td colspan="9">
                         <div class="empty-state" style="padding:28px;text-align:center">
                             <i class="fas fa-file-invoice-dollar" style="font-size:42px;color:var(--text-muted);margin-bottom:12px"></i>
                             <p style="margin:0">No invoices found.</p>
@@ -1107,7 +1055,6 @@ async function sendInvoiceEmail(invoiceId, btn) {
     }
 }
 
-document.getElementById('select-all-invoices')?.addEventListener('change',e=>document.querySelectorAll('.invoice-bulk-select').forEach(box=>box.checked=e.target.checked));
 document.getElementById('delete-selected-invoices')?.addEventListener('click',async()=>{const ids=[...document.querySelectorAll('.invoice-bulk-select:checked')].map(box=>Number(box.value));if(!ids.length)return showToast('Select at least one invoice.','error');if(!await confirmModal(`Delete ${ids.length} selected invoice(s)? Paid invoices and invoices with receipts cannot be deleted.`,{title:'Delete invoices'}))return;try{const res=await fetch('invoice_view.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'bulk_delete_invoices',ids})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Delete failed');location.reload();}catch(err){showToast(err.message,'error');}});
 </script>
 

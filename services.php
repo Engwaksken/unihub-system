@@ -90,7 +90,7 @@ include 'includes/header.php';
                 <td><input type="checkbox" class="service-bulk-select" value="<?= (int)$s['id'] ?>" aria-label="Select <?= htmlspecialchars($s['name'], ENT_QUOTES, 'UTF-8') ?>"></td>
                 <td><strong><?= htmlspecialchars($s['name']) ?></strong></td>
                 <td style="color:var(--text-muted);font-size:.84rem;max-width:220px"><?= htmlspecialchars($s['description'] ?: '—') ?></td>
-                <td><?= formatMoney($s['unit_price'], $cfg['currency_symbol']) ?></td>
+                <td class="nowrap"><?= formatMoney($s['unit_price'], $cfg['currency_symbol']) ?></td>
                 <td style="font-size:.82rem;color:var(--text-muted)"><?= htmlspecialchars($s['unit']) ?></td>
                 <td><?= $s['tax_rate'] ?>%</td>
                 <td>
@@ -123,7 +123,6 @@ include 'includes/header.php';
 
 <script>
 document.getElementById('svc-search')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#svc-table tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));});
-document.getElementById('select-all-services')?.addEventListener('change',e=>document.querySelectorAll('.service-bulk-select').forEach(box=>box.checked=e.target.checked));
 document.getElementById('delete-selected-services')?.addEventListener('click',async()=>{const ids=[...document.querySelectorAll('.service-bulk-select:checked')].map(box=>Number(box.value));if(!ids.length)return showToast('Select at least one service.','error');if(!await confirmModal(`Delete ${ids.length} selected service(s)? Services used in existing documents cannot be deleted.`,{title:'Delete services'}))return;try{const res=await fetch('services.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'bulk_delete',ids})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Delete failed');location.reload();}catch(err){showToast(err.message,'error');}});
 
 async function openSvcForm(id = null) {

@@ -386,6 +386,7 @@ $payment   = invoicePaymentSummary((float)$inv['total'], invoicePaidTotal($pdo, 
     <?php if (!empty($receipts)): ?>
         <div class="uh-receipts" id="payment-history">
             <div class="uh-receipts-title">Payment Receipt History</div>
+            <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
@@ -408,6 +409,7 @@ $payment   = invoicePaymentSummary((float)$inv['total'], invoicePaidTotal($pdo, 
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
         </div>
     <?php endif; ?>
 

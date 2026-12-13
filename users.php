@@ -308,7 +308,7 @@ include __DIR__ . '/includes/header.php';
                 <td class="users-row-num"><?= $offset+$i+1 ?></td>
                 <td><strong><?= h($u['name']) ?></strong></td>
                 <td><?= h($u['username']) ?></td>
-                <td><?= h($u['email'] ?: '�') ?></td>
+                <td><?= str_replace('@', '@<wbr>', h($u['email'] ?: '�')) ?></td>
                 <td><?= h($u['phone'] ?: '�') ?></td>
                 <td><span class="badge badge-invoiced"><?= h($u['role']) ?></span></td>
                 <td><span class="badge <?= $u['status']==='active'?'badge-paid':'badge-overdue' ?>">

@@ -136,6 +136,74 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// ---- SELECT ALL --------------------------------------------
+// A checkbox in a table heading ticks only the rows on screen, never ones hidden by a search,
+// filter or page. Unticking clears every row.
+document.addEventListener('change', event => {
+    const selectAll = event.target;
+    if (!selectAll.matches('thead input[type="checkbox"]')) return;
+    selectAll.closest('table').querySelectorAll('tbody input[type="checkbox"]:not(:disabled)').forEach(box => {
+        const visible = box.closest('tr').getClientRects().length > 0;
+        box.checked = selectAll.checked && visible;
+    });
+});
+
+// ---- RESPONSIVE TABLES -------------------------------------
+// A table stays a table while it fits its container. When it does not, the container gets
+// .is-stacked and each row becomes a card, labelled from the column headings (see style.css).
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.table-wrap > table, .uh-table-wrap > table').forEach(table => {
+        const wrap = table.parentElement;
+        const headings = [...(table.tHead?.rows[0]?.cells || [])];
+        if (!headings.length) return;
+
+        const names = headings.map(th => th.textContent.trim());
+        const kinds = headings.map((th, i) => {
+            if (th.querySelector('input[type="checkbox"]')) return 'cell-select';
+            if (names[i] === '#') return 'cell-index';
+            return /^(actions?)?$/i.test(names[i]) ? 'cell-actions' : '';
+        });
+        const titleColumn = kinds.indexOf('');
+        if (titleColumn >= 0) kinds[titleColumn] = 'cell-title';
+        headings.forEach((th, i) => { if (kinds[i] === 'cell-select') th.classList.add('cell-select'); });
+
+        const labelRows = () => table.querySelectorAll('tbody tr').forEach(row => {
+            if (row.cells.length !== headings.length) return;
+            [...row.cells].forEach((cell, i) => {
+                if (kinds[i]) cell.classList.add(kinds[i]);
+                if (!kinds[i] || kinds[i] === 'cell-title') cell.dataset.label = names[i];
+            });
+        });
+
+        const fit = () => {
+            if (!wrap.clientWidth) return; // hidden tab or form
+            const style = getComputedStyle(wrap);
+            const available = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            // Hold the height while measuring so the page does not lose its scroll position.
+            wrap.style.minHeight = wrap.offsetHeight + 'px';
+            wrap.classList.remove('is-stacked');
+            const tooWide = table.getBoundingClientRect().width > available + 1
+                || wrap.scrollWidth > wrap.clientWidth + 1 // inputs or long words spilling out of cells
+                || available < Number(table.dataset.stackBelow || 0);
+            wrap.classList.toggle('is-stacked', tooWide);
+            wrap.style.minHeight = '';
+        };
+
+        labelRows();
+        fit();
+        let queued = false;
+        const queueFit = () => {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => { queued = false; fit(); });
+        };
+        const resize = new ResizeObserver(queueFit);
+        resize.observe(wrap);
+        resize.observe(table);
+        if (table.tBodies[0]) new MutationObserver(() => { labelRows(); queueFit(); }).observe(table.tBodies[0], { childList: true });
+    });
+});
+
 // ---- FORMAT NUMBER -----------------------------------------
 function fmt(n) {
     return 'UGX ' + parseFloat(n || 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 });

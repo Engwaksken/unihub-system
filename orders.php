@@ -173,7 +173,7 @@ include 'includes/header.php';
             </div>
 
             <div class="table-wrap">
-                <table class="items-table">
+                <table class="items-table" data-stack-below="820">
                     <thead>
                     <tr>
                         <th>Service</th>
@@ -259,8 +259,8 @@ include 'includes/header.php';
                     </td>
 
                     <td><?= htmlspecialchars($o['client_name']) ?></td>
-                    <td><?= !empty($o['order_date']) ? date('d/m/Y', strtotime($o['order_date'])) : '—' ?></td>
-                    <td><?= !empty($o['due_date']) ? date('d/m/Y', strtotime($o['due_date'])) : '—' ?></td>
+                    <td class="nowrap"><?= !empty($o['order_date']) ? date('d/m/Y', strtotime($o['order_date'])) : '—' ?></td>
+                    <td class="nowrap"><?= !empty($o['due_date']) ? date('d/m/Y', strtotime($o['due_date'])) : '—' ?></td>
                     <td><?= (int)$o['item_count'] ?></td>
 
                     <td>
@@ -361,7 +361,6 @@ window.__services = <?= json_encode($services) ?>;
         pagination.append(prev, status, next);
     }
     [search, from, to].forEach(input => input.addEventListener('input', () => { page = 1; render(); }));
-    document.getElementById('select-all-orders')?.addEventListener('change',e=>document.querySelectorAll('.order-bulk-select:not(:disabled)').forEach(box=>box.checked=e.target.checked));
     document.getElementById('delete-selected-orders')?.addEventListener('click',async()=>{const ids=[...document.querySelectorAll('.order-bulk-select:checked')].map(box=>Number(box.value));if(!ids.length)return showToast('Select at least one order.','error');if(!await confirmModal(`Permanently delete ${ids.length} selected order(s)? Only cancelled orders can be deleted.`,{title:'Delete orders'}))return;try{const res=await fetch('orders.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'bulk_delete',ids})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Delete failed');location.reload();}catch(err){showToast(err.message,'error');}});
     document.getElementById('clear-orders-period').addEventListener('click', () => { from.value = ''; to.value = ''; page = 1; render(); });
     render();

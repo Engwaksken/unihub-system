@@ -323,14 +323,12 @@ include 'includes/header.php';
                 <tr>
                     <th><input type="checkbox" id="select-all-receipts" aria-label="Select all receipts on this page"></th>
                     <th>Receipt #</th>
-                    <th>Invoice #</th>
                     <th>Client</th>
                     <th>Payment Date</th>
                     <th>Amount Paid</th>
                     <th>Method</th>
-                    <th>Reference</th>
-                    <th>Authorized Signature</th>
-                    <th style="min-width:280px">Actions</th>
+                    <th>Signature</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
 
@@ -346,12 +344,7 @@ include 'includes/header.php';
                         <strong style="color:var(--green)">
                             <?= htmlspecialchars($r['receipt_number']) ?>
                         </strong>
-                    </td>
-
-                    <td>
-                        <a href="invoice_view.php?id=<?= (int)$r['invoice_id'] ?>" style="color:var(--gold);text-decoration:none">
-                            <?= htmlspecialchars($r['invoice_number']) ?>
-                        </a>
+                        <small class="cell-sub">For <a href="invoice_view.php?id=<?= (int)$r['invoice_id'] ?>" style="color:var(--gold);text-decoration:none"><?= htmlspecialchars($r['invoice_number']) ?></a></small>
                     </td>
 
                     <td>
@@ -361,17 +354,17 @@ include 'includes/header.php';
                             </span>
                             <?php if (!empty($r['client_email'])): ?>
                                 <small style="color:var(--text-muted)">
-                                    <?= htmlspecialchars($r['client_email']) ?>
+                                    <?= str_replace('@', '@<wbr>', htmlspecialchars($r['client_email'])) ?>
                                 </small>
                             <?php endif; ?>
                         </div>
                     </td>
 
-                    <td>
+                    <td class="nowrap">
                         <?= !empty($r['payment_date']) ? date('d/m/Y', strtotime($r['payment_date'])) : '—' ?>
                     </td>
 
-                    <td>
+                    <td class="nowrap">
                         <strong>
                             <?= function_exists('formatMoney')
                                 ? formatMoney($r['amount_paid'], $cfg['currency_symbol'] ?? 'UGX ')
@@ -383,10 +376,9 @@ include 'includes/header.php';
                         <span class="badge badge-invoiced" style="font-size:.72rem">
                             <?= ucwords(str_replace('_', ' ', (string)$r['payment_method'])) ?>
                         </span>
-                    </td>
-
-                    <td style="font-size:.82rem;color:var(--text-muted)">
-                        <?= htmlspecialchars($r['reference'] ?: '—') ?>
+                        <?php if (!empty($r['reference'])): ?>
+                            <small class="cell-sub">Ref: <?= htmlspecialchars($r['reference']) ?></small>
+                        <?php endif; ?>
                     </td>
 
                     <td>
@@ -407,10 +399,9 @@ include 'includes/header.php';
                     </td>
 
                     <td>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap">
-                            <a href="receipt_view.php?id=<?= (int)$r['id'] ?>" class="btn btn-ghost btn-sm">
+                        <div class="td-actions">
+                            <a href="receipt_view.php?id=<?= (int)$r['id'] ?>" class="btn btn-ghost btn-sm" title="View / Print" aria-label="View / Print">
                                 <i class="fas fa-eye"></i>
-                                View / Print
                             </a>
 
                             <button
@@ -436,7 +427,7 @@ include 'includes/header.php';
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="10">
+                    <td colspan="8">
                         <div class="empty-state">
                             <i class="fas fa-receipt" style="font-size:42px;color:var(--text-muted);margin-bottom:12px"></i>
                             <p>No receipts yet. Mark an invoice as paid to generate a receipt.</p>
@@ -808,7 +799,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
-document.getElementById('select-all-receipts')?.addEventListener('change',e=>document.querySelectorAll('.receipt-bulk-select').forEach(box=>box.checked=e.target.checked));
 document.getElementById('bulkDeleteReceipts')?.addEventListener('submit',async e=>{e.preventDefault();if(!document.querySelector('.receipt-bulk-select:checked'))return showToast('Select at least one receipt.','error');if(!await confirmModal('Permanently delete the selected receipts and recalculate related invoice balances?',{title:'Delete receipts'}))return;e.currentTarget.submit();});
 </script>
 
