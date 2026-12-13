@@ -190,6 +190,16 @@ $periodInvoices = array_values(array_filter($invoices, static function (array $i
         && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) || $date <= $dateTo);
 }));
 $totalInvoices = count($periodInvoices);
+
+// Totals for the cards, over every invoice in the selected period (not only this page).
+$paymentStats = ['paid' => 0.0, 'unpaid' => 0.0, 'paid_count' => 0, 'open' => 0];
+foreach ($periodInvoices as $invoice) {
+    $summary = invoicePaymentSummary((float)$invoice['total'], (float)$invoice['total_paid'], $invoice['status'] ?? '');
+    $paymentStats['paid'] += $summary['paid'];
+    $paymentStats['unpaid'] += $summary['balance'];
+    $paymentStats['paid_count'] += $summary['paid'] > 0 ? 1 : 0;
+    $paymentStats['open'] += $summary['balance'] > 0 ? 1 : 0;
+}
 $perPage = 20;
 $totalPages = max(1, (int)ceil($totalInvoices / $perPage));
 $page = min($page, $totalPages);
@@ -363,6 +373,21 @@ include 'includes/header.php';
         <i class="fas fa-plus-circle"></i>
         New Order → Invoice
     </a>
+</div>
+
+<div class="stats-grid payment-stats">
+    <div class="stat-card">
+        <div class="stat-label">Total Amount Paid</div>
+        <div class="stat-value" style="color:var(--green)"><?= formatMoney($paymentStats['paid'], $cfg['currency_symbol'] ?? 'UGX ') ?></div>
+        <div class="stat-sub">From <?= number_format($paymentStats['paid_count']) ?> invoice<?= $paymentStats['paid_count'] !== 1 ? 's' : '' ?><?= ($dateFrom !== '' || $dateTo !== '') ? ' in the selected period' : '' ?></div>
+        <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Unpaid</div>
+        <div class="stat-value" style="color:var(--amber)"><?= formatMoney($paymentStats['unpaid'], $cfg['currency_symbol'] ?? 'UGX ') ?></div>
+        <div class="stat-sub"><?= number_format($paymentStats['open']) ?> invoice<?= $paymentStats['open'] !== 1 ? 's' : '' ?> with a balance<?= ($dateFrom !== '' || $dateTo !== '') ? ' in the selected period' : '' ?></div>
+        <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+    </div>
 </div>
 
 <?php if ($saveError !== ''): ?>

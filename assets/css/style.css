@@ -2246,6 +2246,8 @@ button, .btn, input, select, textarea { max-width: 100%; }
 .profile-signature-wrap canvas { display:block; width:100%; height:auto; min-height:110px; }
 .profile-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
 /* Search and filters share one row; they wrap only when the screen is too narrow. */
+.payment-stats { grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.payment-stats .stat-value { font-size:1.3rem; overflow-wrap:anywhere; }
 .filter-bar .period-filter { display:contents; }
 form.filter-bar:last-child { margin-bottom:0; }
 .filter-bar label { display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); font-size:.78rem; font-weight:600; white-space:nowrap; }

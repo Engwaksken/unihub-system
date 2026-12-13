@@ -165,7 +165,7 @@ include 'includes/header.php';
                             </a>
                         </td>
                         <td><?= htmlspecialchars((string)$o['client_name']) ?></td>
-                        <td class="nowrap"><?= !empty($o['order_date']) ? date('d/m/Y', strtotime((string)$o['order_date'])) : '�' ?></td>
+                        <td class="nowrap"><?= !empty($o['order_date']) ? date('d/m/Y', strtotime((string)$o['order_date'])) : '-' ?></td>
                         <td>
                             <span class="badge badge-<?= htmlspecialchars((string)$o['status']) ?>">
                                 <?= ucfirst(htmlspecialchars((string)$o['status'])) ?>

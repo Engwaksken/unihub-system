@@ -98,9 +98,11 @@ document.addEventListener('DOMContentLoaded', () => {
         controls.className = 'users-pagination table-pagination-controls';
         controls.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:12px 0';
         const dateColumn = Number(table.dataset.dateColumn);
-        if (Number.isInteger(dateColumn) && dateColumn >= 0) {
-            controls.innerHTML = '<label>From <input type="date" class="table-date-from"></label><label>To <input type="date" class="table-date-to"></label>';
-        }
+        // data-filter-prefix="dn" connects the page's own #dn-search, #dn-date-from, #dn-date-to and #dn-clear.
+        const prefix = table.dataset.filterPrefix;
+        const field = name => prefix ? document.getElementById(`${prefix}-${name}`) : null;
+        const searchInput = field('search') || document.getElementById(table.id === 'clients-table' ? 'client-search' : table.id === 'svc-table' ? 'svc-search' : 'ord-search');
+        const fromInput = field('date-from'), toInput = field('date-to');
         const prev = document.createElement('button'); prev.type = 'button'; prev.className = 'btn btn-ghost btn-sm'; prev.textContent = 'Previous';
         const info = document.createElement('span'); info.className = 'users-page-info';
         const next = document.createElement('button'); next.type = 'button'; next.className = 'btn btn-ghost btn-sm'; next.textContent = 'Next';
@@ -116,8 +118,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0,10) : '';
         };
         const draw = () => {
-            const q = table.id === 'clients-table' ? (document.getElementById('client-search')?.value || '').toLowerCase() : table.id === 'svc-table' ? (document.getElementById('svc-search')?.value || '').toLowerCase() : (document.getElementById('ord-search')?.value || '').toLowerCase();
-            const from = controls.querySelector('.table-date-from')?.value || '', to = controls.querySelector('.table-date-to')?.value || '';
+            const q = (searchInput?.value || '').trim().toLowerCase();
+            const from = fromInput?.value || '', to = toInput?.value || '';
             const visible = rows.filter(row => {
                 const date = Number.isInteger(dateColumn) ? dateVal(row.cells[dateColumn]?.textContent || '') : '';
                 return row.textContent.toLowerCase().includes(q) && (!from || (date && date >= from)) && (!to || (date && date <= to));
@@ -129,9 +131,8 @@ document.addEventListener('DOMContentLoaded', () => {
             prev.disabled = page <= 1; next.disabled = page >= pages;
         };
         prev.addEventListener('click', () => { page--; draw(); }); next.addEventListener('click', () => { page++; draw(); });
-        controls.querySelectorAll('input').forEach(input => input.addEventListener('change', () => { page = 1; draw(); }));
-        const search = document.getElementById(table.id === 'clients-table' ? 'client-search' : table.id === 'svc-table' ? 'svc-search' : 'ord-search');
-        search?.addEventListener('input', () => { page = 1; draw(); });
+        [searchInput, fromInput, toInput].forEach(input => input?.addEventListener('input', () => { page = 1; draw(); }));
+        field('clear')?.addEventListener('click', () => { [searchInput, fromInput, toInput].forEach(input => { if (input) input.value = ''; }); page = 1; draw(); });
         draw();
     });
 });
