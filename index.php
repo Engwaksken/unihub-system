@@ -79,7 +79,7 @@ include 'includes/header.php';
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-top:4px">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px;margin-top:4px">
 
     <div class="card dashboard-recent-tabs" style="grid-column:1/-1">
         <div class="dashboard-tab-list" role="tablist" aria-label="Recent records">
@@ -119,7 +119,7 @@ include 'includes/header.php';
                             </a>
                         </td>
                         <td><?= htmlspecialchars((string)$o['client_name']) ?></td>
-                        <td><?= !empty($o['order_date']) ? date('d/m/Y', strtotime((string)$o['order_date'])) : '�' ?></td>
+                        <td class="nowrap"><?= !empty($o['order_date']) ? date('d/m/Y', strtotime((string)$o['order_date'])) : '�' ?></td>
                         <td>
                             <span class="badge badge-<?= htmlspecialchars((string)$o['status']) ?>">
                                 <?= ucfirst(htmlspecialchars((string)$o['status'])) ?>
@@ -172,7 +172,7 @@ include 'includes/header.php';
                             </a>
                         </td>
                         <td><?= htmlspecialchars((string)$inv['client_name']) ?></td>
-                        <td><?= formatMoney((float)$inv['total'], $cfg['currency_symbol'] ?? 'UGX ') ?></td>
+                        <td class="nowrap"><?= formatMoney((float)$inv['total'], $cfg['currency_symbol'] ?? 'UGX ') ?></td>
                         <td>
                             <span class="badge badge-<?= htmlspecialchars((string)$inv['status']) ?>">
                                 <?= ucfirst(htmlspecialchars((string)$inv['status'])) ?>

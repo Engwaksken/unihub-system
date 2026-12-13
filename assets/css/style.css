@@ -187,6 +187,7 @@ body {
 .main-wrapper {
     margin-left: var(--sidebar-w);
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
@@ -2205,7 +2206,6 @@ button, .btn, input, select, textarea { max-width: 100%; }
     .main-content { padding: 14px; }
     .card { padding: 16px; }
     .card-header, .section-header { gap: 10px; flex-wrap: wrap; }
-    .table-wrap table { min-width: 620px; }
 }
 @media (max-width: 360px) {
     .page-overview-stats { grid-template-columns: 1fr 1fr; }
@@ -2250,7 +2250,6 @@ button, .btn, input, select, textarea { max-width: 100%; }
 .period-filter input { min-height:38px; }
 .bulk-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 12px; color:var(--text-muted); font-size:.82rem; }
 @media(max-width:700px) {
-    #logs-table { min-width:540px; }
     .logs-filter-bar { align-items:stretch; }
 }
 @media(max-width:560px) {
@@ -2262,6 +2261,47 @@ button, .btn, input, select, textarea { max-width: 100%; }
 .auth-card { margin:auto; }
 .auth-secondary-link { display:block; text-align:center; margin-top:18px; color:var(--navy); font-size:.88rem; font-weight:600; text-decoration:none; }
 .auth-secondary-link:hover { text-decoration:none; }
+
+/* Responsive tables: compact columns first, then one card per row when a table cannot fit.
+   app.js adds .is-stacked by measuring the table. Screen only, so printing keeps real tables. */
+.table-wrap thead th { padding:10px 9px; }
+.table-wrap tbody td { padding:12px 9px; }
+.table-wrap .items-table td { padding:6px 4px; }
+.table-wrap .btn, .table-wrap .badge, .table-wrap td.nowrap { white-space:nowrap; }
+.td-actions, .invoice-actions, .quote-row-actions { flex-wrap:wrap; }
+.table-wrap td.cell-actions > div { min-width:118px; }
+.cell-sub { display:block; margin-top:4px; color:var(--text-muted); font-size:.76rem; }
+.cell-line { display:block; }
+.cell-key { display:inline-block; min-width:44px; color:var(--text-muted); font-size:.76rem; }
+
+@media screen {
+    .is-stacked { overflow-x:visible; }
+    .is-stacked > table, .is-stacked > table > thead, .is-stacked > table > thead > tr { display:block; width:100%; background:none; }
+    .is-stacked > table > thead > tr > th { display:none; }
+    .is-stacked > table > thead > tr > th.cell-select { display:flex; align-items:center; gap:8px; border:0; background:none; padding:4px 2px 12px; }
+    .is-stacked > table > thead > tr > th.cell-select::after { content:"Select all"; }
+    .is-stacked > table > tbody { display:grid; gap:12px; }
+    .is-stacked > table > tbody > tr { position:relative; display:grid; grid-template-columns:repeat(auto-fit, minmax(132px, 1fr)); padding:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); }
+    .is-stacked > table > tbody > tr[hidden] { display:none; }
+    .is-stacked > table > tbody > tr > td { display:block; min-width:0 !important; max-width:none !important; width:auto !important; padding:6px; border:0; text-align:left !important; overflow-wrap:anywhere; }
+    .is-stacked > table > tbody > tr > td[data-label]::before { content:attr(data-label); display:block; margin-bottom:2px; color:var(--text-muted); font-size:.68rem; font-weight:600; letter-spacing:.5px; text-transform:uppercase; }
+    .is-stacked > table > tbody > tr > td.cell-title, .is-stacked > table > tbody > tr > td[colspan] { grid-column:1 / -1; }
+    .is-stacked > table > tbody > tr > td.cell-select + td.cell-title { padding-right:44px; }
+    .is-stacked > table > tbody > tr > td.cell-select { position:absolute; top:8px; right:6px; z-index:1; }
+    .is-stacked > table > tbody > tr > td.cell-index { display:none; }
+    .is-stacked > table > tbody > tr > td.cell-actions { grid-column:1 / -1; margin-top:4px; padding-top:10px; border-top:1px solid var(--border); }
+    .is-stacked input[type="checkbox"] { width:20px; height:20px; }
+    .is-stacked .cell-actions .btn { min-width:42px; min-height:40px; }
+    .is-stacked .items-table input, .is-stacked .items-table select { width:100% !important; min-width:0 !important; }
+    .is-stacked .items-table .td-del { text-align:right !important; }
+    .uh-receipts .is-stacked { padding:10px; }
+}
+/* Documents on phones. Scoped to the page so the emailed PDFs, which load this file, are unaffected. */
+@media screen and (max-width:600px) {
+    .main-content .uh-header { flex-wrap:wrap; gap:14px; padding-left:16px; padding-right:16px; }
+    .main-content .uh-table-wrap, .main-content .uh-totals-section { padding-left:16px; padding-right:16px; }
+    .main-content .uh-receipts { margin-left:16px; margin-right:16px; }
+}
 
 /* White document branding with colors controlled from Settings. */
 .uh-paper,.print-quote,.delivery-note-print{background:#fff!important}

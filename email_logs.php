@@ -117,7 +117,7 @@ include __DIR__ . '/includes/header.php';
                 <p>No email logs found.</p>
             </div>
         <?php else: ?>
-        <table id="logs-table">
+        <table id="logs-table" data-stack-below="640">
             <thead>
                 <tr>
                     <th>Type</th>
