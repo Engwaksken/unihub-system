@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
 $pageTitle = 'Services & Products';
 $cfg = getSettings();
 $pdo = getDB();

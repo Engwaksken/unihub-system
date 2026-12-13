@@ -1,5 +1,7 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
+require_once 'includes/invoice_payments.php';
 
 $cfg = getSettings();
 $pdo = getDB();
@@ -118,8 +120,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$invoice) jsonResponse(['success' => false, 'error' => 'Invoice not found'], 404);
 
     if ($action === 'void_invoice') {
-        if (strtolower((string)$invoice['status']) === 'paid') {
-            jsonResponse(['success' => false, 'error' => 'Paid invoices cannot be voided. Reverse payment first.'], 409);
+        if (strtolower((string)$invoice['status']) === 'paid' || invoiceHasReceipts($pdo, $id)) {
+            jsonResponse(['success' => false, 'error' => 'Invoices with payments cannot be voided. Delete the receipts first.'], 409);
         }
         try {
             $pdo->beginTransaction();
@@ -183,7 +185,8 @@ $statusClass = match ($status) {
 };
 
 $canDelete = !$receipts && $status !== 'paid';
-$canVoid   = $status !== 'paid' && $status !== 'void';
+$canVoid   = !$receipts && $status !== 'paid' && $status !== 'void';
+$payment   = invoicePaymentSummary((float)$inv['total'], invoicePaidTotal($pdo, $id), $status);
 ?>
 
 <!-- ───────────────────────────────────────────
@@ -194,6 +197,11 @@ $canVoid   = $status !== 'paid' && $status !== 'void';
 <!-- Action bar -->
 <div class="uh-actions no-print">
     <a href="invoices.php" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+    <?php if ($payment['accepts_payment']): ?>
+        <button type="button" class="btn btn-primary js-record-payment"
+            data-id="<?= (int)$inv['id'] ?>" data-number="<?= h($inv['invoice_number']) ?>" data-total="<?= (float)$inv['total'] ?>"
+            data-paid="<?= $payment['paid'] ?>" data-balance="<?= $payment['balance'] ?>"><i class="fas fa-money-check-alt"></i> Record Payment</button>
+    <?php endif; ?>
     <a href="orders.php?get=<?= (int)$inv['order_id'] ?>" class="btn btn-outline">View Order</a>
     <?php if (!empty($receipts)): ?>
         <a href="receipts.php" class="btn btn-outline">View Receipts</a>
@@ -338,9 +346,19 @@ $canVoid   = $status !== 'paid' && $status !== 'void';
                 </div>
             <?php endif; ?>
             <div class="uh-totals-row grand">
-                <span class="lbl">Total Due</span>
+                <span class="lbl"><?= $payment['paid'] > 0 ? 'Invoice Total' : 'Total Due' ?></span>
                 <span class="amt"><?= moneyFmt($inv['total'], $currency) ?></span>
             </div>
+            <?php if ($payment['paid'] > 0): ?>
+                <div class="uh-totals-row">
+                    <span class="lbl">Amount Paid</span>
+                    <span class="amt">- <?= moneyFmt($payment['paid'], $currency) ?></span>
+                </div>
+                <div class="uh-totals-row grand">
+                    <span class="lbl">Balance Due</span>
+                    <span class="amt"><?= moneyFmt($payment['balance'], $currency) ?></span>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -366,7 +384,7 @@ $canVoid   = $status !== 'paid' && $status !== 'void';
 
     <!-- ── RECEIPT HISTORY ── -->
     <?php if (!empty($receipts)): ?>
-        <div class="uh-receipts">
+        <div class="uh-receipts" id="payment-history">
             <div class="uh-receipts-title">Payment Receipt History</div>
             <table>
                 <thead>
@@ -381,11 +399,11 @@ $canVoid   = $status !== 'paid' && $status !== 'void';
                 <tbody>
                     <?php foreach ($receipts as $rc): ?>
                         <tr>
-                            <td><?= h($rc['receipt_number'] ?? ('RCPT-' . $rc['id'])) ?></td>
-                            <td><?= moneyFmt($rc['amount'] ?? 0, $currency) ?></td>
-                            <td><?= h($rc['payment_method'] ?? $rc['payment_type'] ?? '-') ?></td>
+                            <td><a href="receipt_view.php?id=<?= (int)$rc['id'] ?>"><?= h($rc['receipt_number'] ?? ('RCPT-' . $rc['id'])) ?></a></td>
+                            <td><?= moneyFmt($rc['amount_paid'] ?? 0, $currency) ?></td>
+                            <td><?= h(ucwords(str_replace('_', ' ', (string)($rc['payment_method'] ?? '-')))) ?></td>
                             <td><?= h($rc['reference'] ?? '-') ?></td>
-                            <td><?= !empty($rc['issued_at']) ? date('d M Y H:i', strtotime($rc['issued_at'])) : (!empty($rc['created_at']) ? date('d M Y H:i', strtotime($rc['created_at'])) : '-') ?></td>
+                            <td><?= !empty($rc['payment_date']) ? date('d M Y', strtotime($rc['payment_date'])) : (!empty($rc['issued_at']) ? date('d M Y H:i', strtotime($rc['issued_at'])) : (!empty($rc['created_at']) ? date('d M Y H:i', strtotime($rc['created_at'])) : '-')) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -413,6 +431,8 @@ $canVoid   = $status !== 'paid' && $status !== 'void';
     </div>
 
 </div><!-- /uh-paper -->
+
+<?php include 'includes/payment_modal.php'; ?>
 
 <script>
 async function voidInvoice(id) {

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once '../config/db.php';
+require_once '../includes/invoice_payments.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -21,6 +22,8 @@ if (!function_exists('normalizeStatus')) {
         return $status !== '' ? $status : 'unpaid';
     }
 }
+
+requireApiLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse([
@@ -45,7 +48,7 @@ try {
     $signatory = $profileStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
     $invoiceId     = (int)($data['invoice_id'] ?? 0);
-    $amountPaid    = (float)($data['amount_paid'] ?? 0);
+    $amountPaid    = round((float)($data['amount_paid'] ?? 0), 2);
     $paymentDate   = trim((string)($data['payment_date'] ?? date('Y-m-d')));
     $paymentMethod = trim((string)($data['payment_method'] ?? 'cash'));
     $reference     = trim((string)($data['reference'] ?? ''));
@@ -77,6 +80,8 @@ try {
         ], 400);
     }
 
+    ensurePartialStatus($pdo);
+
     $pdo->beginTransaction();
 
     $stmt = $pdo->prepare("
@@ -99,11 +104,11 @@ try {
 
     $invoiceStatus = normalizeStatus($invoice['status'] ?? 'unpaid');
 
-    if ($invoiceStatus === 'cancelled') {
+    if (in_array($invoiceStatus, INVOICE_CLOSED_STATUSES, true)) {
         $pdo->rollBack();
         jsonResponse([
             'success' => false,
-            'error'   => 'Invoice is cancelled'
+            'error'   => 'Invoice is ' . $invoiceStatus
         ], 400);
     }
 
@@ -116,15 +121,8 @@ try {
         ], 400);
     }
 
-    $sumStmt = $pdo->prepare("
-        SELECT COALESCE(SUM(amount_paid), 0) AS total_paid
-        FROM receipts
-        WHERE invoice_id = ?
-    ");
-    $sumStmt->execute([$invoiceId]);
-    $alreadyPaid = (float)$sumStmt->fetchColumn();
-
-    $balanceBefore = max(0, $invoiceTotal - $alreadyPaid);
+    $alreadyPaid   = invoicePaidTotal($pdo, $invoiceId);
+    $balanceBefore = max(0, round($invoiceTotal - $alreadyPaid, 2));
 
     if ($balanceBefore <= 0 || $invoiceStatus === 'paid') {
         $pdo->rollBack();
@@ -176,34 +174,9 @@ try {
 
     $receiptId = (int)$pdo->lastInsertId();
 
-    $newPaidTotal   = $alreadyPaid + $amountPaid;
-    $balanceAfter   = max(0, $invoiceTotal - $newPaidTotal);
-    $newInvStatus   = 'unpaid';
-    $newOrderStatus = 'pending';
-
-    if ($balanceAfter <= 0.00001) {
-        $newInvStatus   = 'paid';
-        $newOrderStatus = 'paid';
-    } elseif ($newPaidTotal > 0) {
-        $newInvStatus   = 'partial';
-        $newOrderStatus = 'partial';
-    }
-
-    $updateInvoice = $pdo->prepare("
-        UPDATE invoices
-        SET status = ?
-        WHERE id = ?
-    ");
-    $updateInvoice->execute([$newInvStatus, $invoiceId]);
-
-    if (!empty($invoice['order_id'])) {
-        $updateOrder = $pdo->prepare("
-            UPDATE orders
-            SET status = ?
-            WHERE id = ?
-        ");
-        $updateOrder->execute([$newOrderStatus, (int)$invoice['order_id']]);
-    }
+    $newPaidTotal = round($alreadyPaid + $amountPaid, 2);
+    $balanceAfter = max(0, round($invoiceTotal - $newPaidTotal, 2));
+    $newInvStatus = syncInvoicePaymentStatus($pdo, $invoiceId);
 
     $pdo->commit();
 
@@ -220,7 +193,7 @@ try {
         'invoice_status'   => $newInvStatus,
         'message'          => $newInvStatus === 'paid'
             ? 'Payment recorded successfully. Invoice marked as paid.'
-            : 'Payment recorded successfully. Invoice marked as partial.'
+            : 'Partial payment recorded. Balance due: ' . number_format($balanceAfter, 2)
     ]);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {

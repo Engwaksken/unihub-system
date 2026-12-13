@@ -388,7 +388,9 @@ tbody tr:hover { background: #f9fafb; }
 .badge-invoiced  { background: #ccfbf1; color: #0f766e; }
 .badge-paid      { background: #dcfce7; color: #15803d; }
 .badge-unpaid    { background: #fef3c7; color: #92400e; }
+.badge-partial   { background: #ffedd5; color: #c2410c; }
 .badge-overdue   { background: #fee2e2; color: #b91c1c; }
+.badge-void,
 .badge-cancelled { background: #f3f4f6; color: #6b7280; }
 
 

@@ -105,6 +105,7 @@ try {
             c.name  AS client_name,
             c.email AS client_email,
             COALESCE((SELECT SUM(r.amount_paid) FROM receipts r WHERE r.invoice_id = i.id), 0) AS total_paid,
+            (SELECT UNIX_TIMESTAMP(MAX(r.created_at)) FROM receipts r WHERE r.invoice_id = i.id) AS last_payment_at,
             (SELECT MAX(l.sent_at) FROM email_logs l
               WHERE l.email_type = 'reminder' AND l.reference_id = i.id AND l.status = 'sent') AS last_reminder_at
         FROM invoices i
@@ -205,10 +206,10 @@ try {
             . '<p>Thank you for your business.</p>'
             . '<p>Regards,<br>' . ef_h($companyName) . '</p>';
 
-        // Re-attach the invoice PDF if one was generated when the invoice was first emailed.
+        // Re-attach the last emailed invoice PDF, unless a later payment has made its balance out of date.
         $safeInvoiceNo = preg_replace('/[^A-Za-z0-9\-_]/', '_', $invoiceNo);
         $pdfPath = dirname(__DIR__) . '/uploads/invoices/invoice_' . $safeInvoiceNo . '.pdf';
-        $attachments = is_file($pdfPath) ? [['path' => $pdfPath, 'name' => basename($pdfPath)]] : [];
+        $attachments = is_file($pdfPath) && filemtime($pdfPath) >= (int)$inv['last_payment_at'] ? [['path' => $pdfPath, 'name' => basename($pdfPath)]] : [];
 
         if ($dryRun) {
             reminderLog(sprintf('[dry run] Would remind %s <%s> about %s (balance %s%s).',

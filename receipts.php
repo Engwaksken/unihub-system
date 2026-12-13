@@ -1,5 +1,7 @@
 <?php
 require_once 'config/db.php';
+requireLogin();
+require_once 'includes/invoice_payments.php';
 
 $pageTitle = 'Receipts';
 $cfg = getSettings();
@@ -27,21 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_
             $invoiceIds = array_values(array_unique(array_map(static fn($r) => (int)$r['invoice_id'], $selected)));
             $pdo->beginTransaction();
             $pdo->prepare("DELETE FROM receipts WHERE id IN ($marks)")->execute($ids);
-            $sum = $pdo->prepare('SELECT COALESCE(SUM(amount_paid),0) FROM receipts WHERE invoice_id=?');
-            $invoiceStmt = $pdo->prepare('SELECT total,order_id,status FROM invoices WHERE id=?');
-            $updateInvoice = $pdo->prepare('UPDATE invoices SET status=? WHERE id=?');
-            $updateOrder = $pdo->prepare('UPDATE orders SET status=?,updated_at=NOW() WHERE id=?');
-            foreach ($invoiceIds as $invoiceId) {
-                $invoiceStmt->execute([$invoiceId]);
-                $invoice = $invoiceStmt->fetch(PDO::FETCH_ASSOC);
-                if (!$invoice || in_array(strtolower((string)$invoice['status']), ['void','cancelled'], true)) continue;
-                $sum->execute([$invoiceId]);
-                $paid = (float)$sum->fetchColumn();
-                $total = (float)$invoice['total'];
-                $status = $paid >= $total ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid');
-                $updateInvoice->execute([$status, $invoiceId]);
-                $updateOrder->execute([$status === 'paid' ? 'paid' : ($status === 'partial' ? 'partial' : 'pending'), (int)$invoice['order_id']]);
-            }
+            foreach ($invoiceIds as $invoiceId) syncInvoicePaymentStatus($pdo, $invoiceId);
             $pdo->commit();
             header('Location: receipts.php?deleted=' . count($ids)); exit;
         } catch (Throwable $e) {

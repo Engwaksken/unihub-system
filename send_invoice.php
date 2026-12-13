@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 require_once 'config/db.php';
 require_once 'email-function.php';
+require_once 'includes/invoice_payments.php';
 
 header('Content-Type: application/json; charset=utf-8');
+requireApiLogin();
 
 if (!function_exists('jsonResponse')) {
     function jsonResponse(array $payload, int $status = 200): void
@@ -163,6 +165,8 @@ try {
 
     $status = strtolower((string)($inv['status'] ?? 'pending'));
     $statusLabel = strtoupper((string)($inv['status'] ?? 'PENDING'));
+
+    $payment = invoicePaymentSummary((float)($inv['total'] ?? 0), invoicePaidTotal($pdo, $invoiceId), $status);
 
     $statusClass = match ($status) {
         'paid'      => 'uh-status-paid',
@@ -385,9 +389,19 @@ try {
                         </tr>
                     <?php endif; ?>
                     <tr class="grand">
-                        <td class="label">Total Due</td>
+                        <td class="label"><?= $payment['paid'] > 0 ? 'Invoice Total' : 'Total Due' ?></td>
                         <td class="value"><?= h(moneyFmt($inv['total'] ?? 0, $currencySymbol)) ?></td>
                     </tr>
+                    <?php if ($payment['paid'] > 0): ?>
+                        <tr>
+                            <td class="label">Amount Paid</td>
+                            <td class="value">- <?= h(moneyFmt($payment['paid'], $currencySymbol)) ?></td>
+                        </tr>
+                        <tr class="grand">
+                            <td class="label">Balance Due</td>
+                            <td class="value"><?= h(moneyFmt($payment['balance'], $currencySymbol)) ?></td>
+                        </tr>
+                    <?php endif; ?>
                 </table>
             </div>
 
@@ -481,7 +495,11 @@ try {
         <p>
             <strong>Invoice No:</strong> ' . h($inv['invoice_number'] ?? '') . '<br>
             <strong>Order No:</strong> ' . h($inv['order_number'] ?? '') . '<br>
-            <strong>Total Due:</strong> ' . h($totalDue) . '<br>
+            <strong>' . ($payment['paid'] > 0 ? 'Invoice Total' : 'Total Due') . ':</strong> ' . h($totalDue) . '<br>' .
+            ($payment['paid'] > 0
+                ? '<strong>Amount Paid:</strong> ' . h(moneyFmt($payment['paid'], $currencySymbol)) . '<br>'
+                    . '<strong>Balance Due:</strong> ' . h(moneyFmt($payment['balance'], $currencySymbol)) . '<br>'
+                : '') . '
             <strong>Issued Date:</strong> ' . (!empty($inv['issued_date']) ? h(date('d F Y', strtotime((string)$inv['issued_date']))) : '-') . '<br>' .
             (!empty($inv['due_date']) ? '<strong>Due Date:</strong> ' . h(date('d F Y', strtotime((string)$inv['due_date']))) . '<br>' : '') . '
         </p>';
