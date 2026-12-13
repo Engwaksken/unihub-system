@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once 'config/db.php';
+require_once __DIR__ . '/includes/invoice_payments.php';
 require_once 'email-function.php';
 require_once __DIR__ . '/includes/stamp.php';
 
@@ -252,7 +253,7 @@ body {
 }
 
 .uh-totals-section {
-    padding: 18px 36px;
+    padding: 10px 36px;
 }
 
 .uh-totals {
@@ -261,7 +262,7 @@ body {
 }
 
 .uh-totals td {
-    padding: 7px 0;
+    padding: 4px 0;
     font-size: 12px;
     border-bottom: 1px solid #e2e8f0;
 }
@@ -299,7 +300,7 @@ body {
 }
 
 .uh-sig-stamp {
-    padding: 20px 36px 28px;
+    padding: 12px 36px 16px;
     border-top: 1px solid #e2e8f0;
     margin-top: 8px;
 }
@@ -469,6 +470,7 @@ try {
     }
 
     $amountPaid = (float)($rcp['amount_paid'] ?? 0);
+    $position   = receiptPaymentPosition($pdo, $receiptId, (int)$rcp['invoice_id'], $invoiceTotal, $amountPaid);
 
     $configuredLogo = trim((string)($cfg['company_logo'] ?? ''));
     $logoPath = $configuredLogo !== '' ? realpath(__DIR__ . '/' . ltrim($configuredLogo, '/\\')) : false;
@@ -719,9 +721,19 @@ try {
                         <td class="lbl">Invoice Total</td>
                         <td class="amt"><?= h(moneyFmt($invoiceTotal, $currencySymbol)) ?></td>
                     </tr>
+                    <?php if ($position['previously_paid'] > 0): ?>
+                        <tr>
+                            <td class="lbl">Previously Paid</td>
+                            <td class="amt"><?= h(moneyFmt($position['previously_paid'], $currencySymbol)) ?></td>
+                        </tr>
+                    <?php endif; ?>
                     <tr class="paid-row">
                         <td class="lbl">Amount Paid</td>
                         <td class="amt"><?= h(moneyFmt($amountPaid, $currencySymbol)) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">Balance Due</td>
+                        <td class="amt"><?= h(moneyFmt($position['balance'], $currencySymbol)) ?></td>
                     </tr>
                 </table>
             </div>
@@ -850,6 +862,7 @@ try {
             <strong>Receipt No:</strong> ' . h($receiptNumber) . '<br>
             <strong>Invoice No:</strong> ' . h($rcp['invoice_number']) . '<br>
             <strong>Amount Paid:</strong> ' . h(moneyFmt($amountPaid, $currencySymbol)) . '<br>
+            <strong>Balance Due:</strong> ' . h(moneyFmt($position['balance'], $currencySymbol)) . '<br>
             <strong>Payment Date:</strong> ' . h($paymentDate) . '
         </p>';
 

@@ -151,6 +151,14 @@ function jsonResponse(mixed $data, int $code = 200): never
     exit;
 }
 
+/** Stop an API request with 401 unless the user is logged in. */
+function requireApiLogin(): void
+{
+    if (empty($_SESSION['user_id'])) {
+        jsonResponse(['success' => false, 'error' => 'Your session has expired. Please log in again.'], 401);
+    }
+}
+
 function formatMoney(float $amount, string $symbol = 'UGX'): string
 {
     return $symbol . ' ' . number_format($amount, 0, '.', ',');

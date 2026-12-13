@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+require_once 'includes/invoice_payments.php';
 
 $pageTitle = 'Invoices';
 $cfg = getSettings();
@@ -165,7 +166,9 @@ try {
                 WHERE r.invoice_id = i.id
                 ORDER BY r.id DESC
                 LIMIT 1
-            ) AS receipt_number
+            ) AS receipt_number,
+            (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = i.id) AS receipt_count,
+            (SELECT COALESCE(SUM(r.amount_paid), 0) FROM receipts r WHERE r.invoice_id = i.id) AS total_paid
         FROM invoices i
         INNER JOIN orders o ON o.id = i.order_id
         INNER JOIN clients c ON c.id = o.client_id
@@ -242,7 +245,6 @@ include 'includes/header.php';
     flex-wrap: wrap;
 }
 
-.invoice-modal-backdrop,
 .signature-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -254,12 +256,10 @@ include 'includes/header.php';
     padding: 20px;
 }
 
-.invoice-modal-backdrop.show,
 .signature-modal-backdrop.show {
     display: flex;
 }
 
-.invoice-modal,
 .signature-modal {
     width: 100%;
     background: #fff;
@@ -268,15 +268,10 @@ include 'includes/header.php';
     overflow: hidden;
 }
 
-.invoice-modal {
-    max-width: 620px;
-}
-
 .signature-modal {
     max-width: 760px;
 }
 
-.invoice-modal-header,
 .signature-modal-header {
     padding: 16px 20px;
     border-bottom: 1px solid #e5e7eb;
@@ -286,7 +281,6 @@ include 'includes/header.php';
     gap: 12px;
 }
 
-.invoice-modal-title,
 .signature-modal-title {
     margin: 0;
     font-size: 1.05rem;
@@ -302,12 +296,10 @@ include 'includes/header.php';
     color: #6b7280;
 }
 
-.invoice-modal-body,
 .signature-modal-body {
     padding: 20px;
 }
 
-.invoice-modal-footer,
 .signature-modal-footer {
     padding: 16px 20px;
     border-top: 1px solid #e5e7eb;
@@ -317,7 +309,6 @@ include 'includes/header.php';
     flex-wrap: wrap;
 }
 
-.invoice-payment-summary,
 .signature-summary {
     background: #f8fafc;
     border: 1px solid #e5e7eb;
@@ -326,12 +317,10 @@ include 'includes/header.php';
     margin-bottom: 16px;
 }
 
-.invoice-payment-summary div,
 .signature-summary div {
     margin-bottom: 6px;
 }
 
-.invoice-payment-summary div:last-child,
 .signature-summary div:last-child {
     margin-bottom: 0;
 }
@@ -472,8 +461,10 @@ include 'includes/header.php';
                     <th>Issued</th>
                     <th>Due</th>
                     <th>Total</th>
+                    <th>Paid</th>
+                    <th>Balance</th>
                     <th>Status</th>
-                    <th>Receipt</th>
+                    <th>Payments</th>
                     <th>Signature</th>
                     <th style="min-width:340px">Actions</th>
                 </tr>
@@ -487,20 +478,11 @@ include 'includes/header.php';
                         $invoiceNumber = (string)($inv['invoice_number'] ?? '');
                         $status        = strtolower(trim((string)($inv['status'] ?? 'unpaid')));
                         $status        = $status !== '' ? $status : 'unpaid';
+                        $payment       = invoicePaymentSummary($invoiceTotal, (float)$inv['total_paid'], $status);
+                        $receiptCount  = (int)$inv['receipt_count'];
                         $receiptId     = (int)($inv['receipt_id'] ?? 0);
                         $receiptNumber = (string)($inv['receipt_number'] ?? '');
                         $isSigned      = !empty($inv['authorized_name']) || !empty($inv['signature_path']);
-
-                        $badgeClass = 'info';
-                        if ($status === 'paid') {
-                            $badgeClass = 'success';
-                        } elseif ($status === 'partial') {
-                            $badgeClass = 'warning';
-                        } elseif ($status === 'overdue') {
-                            $badgeClass = 'danger';
-                        } elseif ($status === 'cancelled') {
-                            $badgeClass = 'secondary';
-                        }
 
                         $searchText = strtolower(
                             $invoiceNumber . ' ' .
@@ -560,28 +542,46 @@ include 'includes/header.php';
                             </strong>
                         </td>
 
+                        <td><?= formatMoney($payment['paid'], $cfg['currency_symbol'] ?? 'UGX ') ?></td>
+
                         <td>
-                            <span class="badge badge-<?= htmlspecialchars($badgeClass) ?>">
+                            <?php if (in_array($status, INVOICE_CLOSED_STATUSES, true)): ?>
+                                -
+                            <?php else: ?>
+                                <strong><?= formatMoney($payment['balance'], $cfg['currency_symbol'] ?? 'UGX ') ?></strong>
+                            <?php endif; ?>
+                        </td>
+
+                        <td>
+                            <span class="badge badge-<?= htmlspecialchars($status) ?>">
                                 <?= ucfirst(htmlspecialchars($status)) ?>
                             </span>
                         </td>
 
                         <td>
                             <?php if ($receiptId > 0): ?>
-                                <a href="receipt_view.php?id=<?= $receiptId ?>" class="btn btn-outline btn-sm">
+                                <a href="receipt_view.php?id=<?= $receiptId ?>" class="btn btn-outline btn-sm" title="Latest receipt">
                                     <?= htmlspecialchars($receiptNumber !== '' ? $receiptNumber : 'View Receipt') ?>
                                 </a>
-                            <?php elseif (in_array($status, ['unpaid', 'partial', 'overdue'], true)): ?>
+                                <?php if ($receiptCount > 1): ?>
+                                    <a href="invoice_view.php?id=<?= $invoiceId ?>#payment-history" style="display:block;margin:6px 0;font-size:.82rem;color:var(--text-muted)">
+                                        All <?= $receiptCount ?> payments
+                                    </a>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if ($payment['accepts_payment']): ?>
                                 <button
                                     type="button"
-                                    class="btn btn-primary btn-sm js-mark-paid"
+                                    class="btn btn-primary btn-sm js-record-payment"
                                     data-id="<?= $invoiceId ?>"
                                     data-number="<?= htmlspecialchars($invoiceNumber) ?>"
-                                    data-total="<?= htmlspecialchars((string)$invoiceTotal) ?>"
+                                    data-total="<?= $invoiceTotal ?>"
+                                    data-paid="<?= $payment['paid'] ?>"
+                                    data-balance="<?= $payment['balance'] ?>"
                                 >
-                                    Mark Paid
+                                    Record Payment
                                 </button>
-                            <?php else: ?>
+                            <?php elseif ($receiptId <= 0): ?>
                                 <span style="color:var(--text-dim);font-size:.82rem">-</span>
                             <?php endif; ?>
                         </td>
@@ -631,7 +631,7 @@ include 'includes/header.php';
                                     <i class="fas fa-paper-plane"></i>
                                 </button>
 
-                                <?php if (in_array($status, ['unpaid', 'partial', 'overdue'], true)): ?>
+                                <?php if ($receiptCount === 0 && in_array($status, ['unpaid', 'overdue'], true)): ?>
                                     <button type="button" class="btn btn-danger btn-sm" title="Cancel invoice" aria-label="Cancel invoice" onclick="cancelInvoice(<?= $invoiceId ?>)">
                                         <i class="fas fa-times-circle"></i>
                                     </button>
@@ -642,7 +642,7 @@ include 'includes/header.php';
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="11">
+                    <td colspan="13">
                         <div class="empty-state" style="padding:28px;text-align:center">
                             <i class="fas fa-file-invoice-dollar" style="font-size:42px;color:var(--text-muted);margin-bottom:12px"></i>
                             <p style="margin:0">No invoices found.</p>
@@ -655,73 +655,7 @@ include 'includes/header.php';
     </div>
 </div>
 
-<div id="paymentModalBackdrop" class="invoice-modal-backdrop">
-    <div class="invoice-modal">
-        <div class="invoice-modal-header">
-            <h3 class="invoice-modal-title">
-                <i class="fas fa-money-check-alt" style="margin-right:8px;color:var(--gold)"></i>
-                Record Payment
-            </h3>
-            <button type="button" class="invoice-modal-close" id="paymentModalClose">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-
-        <div class="invoice-modal-body">
-            <div class="invoice-payment-summary">
-                <div>Invoice: <strong id="modalInvoiceNumber">-</strong></div>
-                <div>Total: <strong id="modalInvoiceTotal">-</strong></div>
-            </div>
-
-            <input type="hidden" id="modalInvoiceId">
-
-            <div class="form-grid" style="gap:14px">
-                <div class="form-group">
-                    <label for="pay-amount">Amount Paid</label>
-                    <input type="number" id="pay-amount" min="0" step="0.01">
-                </div>
-
-                <div class="form-group">
-                    <label for="pay-date">Payment Date</label>
-                    <input type="date" id="pay-date">
-                </div>
-
-                <div class="form-group">
-                    <label for="pay-method">Payment Method</label>
-                    <select id="pay-method">
-                        <option value="cash">Cash</option>
-                        <option value="bank_transfer">Bank Transfer</option>
-                        <option value="mobile_money">Mobile Money</option>
-                        <option value="cheque">Cheque</option>
-                        <option value="card">Card</option>
-                        <option value="other">Other</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="pay-ref">Reference / Transaction ID</label>
-                    <input type="text" id="pay-ref" placeholder="Optional reference number">
-                </div>
-
-                <div class="form-group" style="grid-column:1/-1">
-                    <label for="pay-notes">Notes</label>
-                    <textarea id="pay-notes" rows="3" placeholder="Payment notes..."></textarea>
-                </div>
-            </div>
-        </div>
-
-        <div class="invoice-modal-footer">
-            <button type="button" class="btn btn-ghost" id="paymentModalCancel">
-                <i class="fas fa-times"></i>
-                Cancel
-            </button>
-            <button type="button" class="btn btn-primary" id="confirmPayBtn">
-                <i class="fas fa-check"></i>
-                Confirm Payment
-            </button>
-        </div>
-    </div>
-</div>
+<?php include 'includes/payment_modal.php'; ?>
 
 <div id="invoiceSignatureModalBackdrop" class="signature-modal-backdrop">
     <div class="signature-modal">
@@ -812,21 +746,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const statusFilter  = document.getElementById('inv-status-filter');
     const tableRows     = document.querySelectorAll('#inv-table tbody tr');
 
-    const modalBackdrop = document.getElementById('paymentModalBackdrop');
-    const modalClose    = document.getElementById('paymentModalClose');
-    const modalCancel   = document.getElementById('paymentModalCancel');
-    const confirmPayBtn = document.getElementById('confirmPayBtn');
-
-    const modalInvoiceId     = document.getElementById('modalInvoiceId');
-    const modalInvoiceNumber = document.getElementById('modalInvoiceNumber');
-    const modalInvoiceTotal  = document.getElementById('modalInvoiceTotal');
-
-    const payAmount = document.getElementById('pay-amount');
-    const payDate   = document.getElementById('pay-date');
-    const payMethod = document.getElementById('pay-method');
-    const payRef    = document.getElementById('pay-ref');
-    const payNotes  = document.getElementById('pay-notes');
-
     function showToast(message, type) {
         const toast = document.getElementById('invoiceToast');
         toast.className = 'invoice-toast ' + (type || 'success');
@@ -853,154 +772,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function openPaymentModal(invoiceId, invoiceNumber, invoiceTotal) {
-        modalInvoiceId.value = invoiceId;
-        modalInvoiceNumber.textContent = invoiceNumber;
-        modalInvoiceTotal.textContent = invoiceTotal;
-
-        payAmount.value = parseFloat(invoiceTotal).toFixed(2);
-
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        payDate.value = yyyy + '-' + mm + '-' + dd;
-
-        payMethod.value = 'cash';
-        payRef.value = '';
-        payNotes.value = '';
-
-        modalBackdrop.classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closePaymentModal() {
-        modalBackdrop.classList.remove('show');
-        document.body.style.overflow = '';
-    }
-
     if (searchInput) {
         searchInput.addEventListener('input', applyFilters);
     }
 
     if (statusFilter) {
         statusFilter.addEventListener('change', applyFilters);
-    }
-
-    document.querySelectorAll('.js-mark-paid').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const invoiceId = this.getAttribute('data-id');
-            const invoiceNumber = this.getAttribute('data-number');
-            const invoiceTotal = this.getAttribute('data-total');
-            openPaymentModal(invoiceId, invoiceNumber, invoiceTotal);
-        });
-    });
-
-    if (modalClose) {
-        modalClose.addEventListener('click', closePaymentModal);
-    }
-
-    if (modalCancel) {
-        modalCancel.addEventListener('click', closePaymentModal);
-    }
-
-    if (modalBackdrop) {
-        modalBackdrop.addEventListener('click', function (e) {
-            if (e.target === modalBackdrop) {
-                closePaymentModal();
-            }
-        });
-    }
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modalBackdrop.classList.contains('show')) {
-            closePaymentModal();
-        }
-    });
-
-    if (confirmPayBtn) {
-        confirmPayBtn.addEventListener('click', async function () {
-            const invoiceId = parseInt(modalInvoiceId.value || '0', 10);
-            const amount = parseFloat(payAmount.value || '0');
-            const paymentDate = payDate.value || '';
-            const paymentMethod = payMethod.value || '';
-            const reference = payRef.value || '';
-            const notes = payNotes.value || '';
-
-            if (!invoiceId) {
-                showToast('Missing invoice ID.', 'error');
-                return;
-            }
-
-            if (!amount || amount <= 0) {
-                showToast('Enter a valid payment amount.', 'error');
-                payAmount.focus();
-                return;
-            }
-
-            if (!paymentDate) {
-                showToast('Select payment date.', 'error');
-                payDate.focus();
-                return;
-            }
-
-            if (!paymentMethod) {
-                showToast('Select payment method.', 'error');
-                payMethod.focus();
-                return;
-            }
-
-            const originalHtml = confirmPayBtn.innerHTML;
-            confirmPayBtn.disabled = true;
-            confirmPayBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-
-            try {
-                const response = await fetch('api/payments.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        invoice_id: invoiceId,
-                        amount_paid: amount,
-                        payment_date: paymentDate,
-                        payment_method: paymentMethod,
-                        reference: reference,
-                        notes: notes
-                    })
-                });
-
-                const raw = await response.text();
-                let data = null;
-
-                try {
-                    data = JSON.parse(raw);
-                } catch (err) {
-                    console.error('Invalid JSON from payments.php:', raw);
-                    throw new Error('Invalid server response from payments.php');
-                }
-
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || data.message || 'Failed to record payment');
-                }
-
-                showToast(data.message || 'Payment recorded successfully', 'success');
-                closePaymentModal();
-
-                if (data.receipt_id) {
-                    window.location.href = 'receipt_view.php?id=' + encodeURIComponent(data.receipt_id);
-                } else {
-                    window.location.reload();
-                }
-            } catch (error) {
-                console.error(error);
-                showToast(error.message || 'Payment failed.', 'error');
-            } finally {
-                confirmPayBtn.disabled = false;
-                confirmPayBtn.innerHTML = originalHtml;
-            }
-        });
     }
 
     const signatureBackdrop = document.getElementById('invoiceSignatureModalBackdrop');

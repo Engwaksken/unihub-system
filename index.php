@@ -10,9 +10,15 @@ $stats = $pdo->query("
         (SELECT COUNT(*) FROM clients) AS total_clients,
         (SELECT COUNT(*) FROM orders) AS total_orders,
         (SELECT COUNT(*) FROM invoices) AS total_invoices,
-        (SELECT COUNT(*) FROM invoices WHERE status IN ('unpaid', 'overdue')) AS unpaid_count,
-        (SELECT COALESCE(SUM(total), 0) FROM invoices WHERE status = 'paid') AS total_collected,
-        (SELECT COALESCE(SUM(total), 0) FROM invoices WHERE status IN ('unpaid', 'overdue')) AS total_outstanding
+        (SELECT COUNT(*) FROM invoices WHERE status IN ('unpaid', 'partial', 'overdue')) AS unpaid_count,
+        (SELECT COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total ELSE COALESCE(p.paid, 0) END), 0)
+            FROM invoices i
+            LEFT JOIN (SELECT invoice_id, SUM(amount_paid) AS paid FROM receipts GROUP BY invoice_id) p ON p.invoice_id = i.id
+            WHERE i.status IN ('paid', 'partial')) AS total_collected,
+        (SELECT COALESCE(SUM(GREATEST(i.total - COALESCE(p.paid, 0), 0)), 0)
+            FROM invoices i
+            LEFT JOIN (SELECT invoice_id, SUM(amount_paid) AS paid FROM receipts GROUP BY invoice_id) p ON p.invoice_id = i.id
+            WHERE i.status IN ('unpaid', 'partial', 'overdue')) AS total_outstanding
 ")->fetch(PDO::FETCH_ASSOC);
 
 $recent_orders = $pdo->query("
@@ -55,7 +61,7 @@ include 'includes/header.php';
         <div class="stat-value" style="font-size:1.3rem">
             <?= formatMoney((float)($stats['total_collected'] ?? 0), $cfg['currency_symbol'] ?? 'UGX ') ?>
         </div>
-        <div class="stat-sub">From paid invoices</div>
+        <div class="stat-sub">From full and partial payments</div>
         <div class="stat-icon"><i class="fas fa-coins"></i></div>
     </div>
 
@@ -66,7 +72,7 @@ include 'includes/header.php';
         </div>
         <div class="stat-sub">
             <?= number_format((int)($stats['unpaid_count'] ?? 0)) ?>
-            unpaid invoice<?= (int)($stats['unpaid_count'] ?? 0) !== 1 ? 's' : '' ?>
+            open invoice<?= (int)($stats['unpaid_count'] ?? 0) !== 1 ? 's' : '' ?>
         </div>
         <div class="stat-icon"><i class="fas fa-circle-exclamation"></i></div>
     </div>

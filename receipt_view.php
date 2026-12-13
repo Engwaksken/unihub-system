@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+require_once __DIR__ . '/includes/invoice_payments.php';
 require_once __DIR__ . '/includes/stamp.php';
 
 $cfg = getSettings();
@@ -54,6 +55,8 @@ if ($logoPath === '' || !is_file(__DIR__ . '/' . ltrim($logoPath, '/\\'))) $logo
 
 $invoiceTotal = (float)($rcp['invoice_total'] ?? 0);
 $amountPaid   = (float)($rcp['amount_paid']   ?? 0);
+
+$position     = receiptPaymentPosition($pdo, $id, (int)$rcp['invoice_id'], $invoiceTotal, $amountPaid);
 
 $computedSubtotal = 0.0;
 $computedTax      = 0.0;
@@ -230,9 +233,19 @@ $paymentMethod = ucwords(str_replace('_', ' ', (string)($rcp['payment_method'] ?
                 <span class="lbl">Total</span>
                 <span class="amt"><?= formatMoneySafe($displayTotal, $currencySymbol) ?></span>
             </div>
+            <?php if ($position['previously_paid'] > 0): ?>
+                <div class="uh-totals-row">
+                    <span class="lbl">Previously Paid</span>
+                    <span class="amt"><?= formatMoneySafe($position['previously_paid'], $currencySymbol) ?></span>
+                </div>
+            <?php endif; ?>
             <div class="uh-totals-row paid-row">
                 <span class="lbl">Amount Paid</span>
                 <span class="amt"><?= formatMoneySafe($amountPaid, $currencySymbol) ?></span>
+            </div>
+            <div class="uh-totals-row">
+                <span class="lbl">Balance Due</span>
+                <span class="amt"><?= formatMoneySafe($position['balance'], $currencySymbol) ?></span>
             </div>
         </div>
     </div>
