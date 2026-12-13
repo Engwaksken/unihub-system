@@ -307,16 +307,15 @@ include 'includes/header.php';
 <?php if (isset($_GET['deleted'])): ?><div class="settings-alert settings-alert-success">Selected receipts deleted and invoice balances recalculated.</div><?php endif; ?>
 
 <div class="card">
-    <form class="period-filter" method="get"><label>Payment date from <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8') ?>"></label><label>To <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8') ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="receipts.php">Clear</a></form>
-    <div class="bulk-actions" style="padding:10px 16px"><button class="btn btn-danger btn-sm" type="submit" form="bulkDeleteReceipts"><i class="fas fa-trash"></i> Delete selected</button></div>
-    <form method="post" id="bulkDeleteReceipts"><input type="hidden" name="action" value="bulk_delete_receipts"></form>
     <div class="filter-bar">
-        <div style="position:relative;max-width:420px;width:100%">
-            <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted)"></i>
-            <input class="search-input" id="rcp-search" placeholder="Search receipts…" style="padding-left:38px">
+        <div class="filter-search">
+            <i class="fas fa-search"></i>
+            <input class="search-input" id="rcp-search" placeholder="Search receipts…">
         </div>
+        <form class="period-filter" method="get"><label>Payment date from <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8') ?>"></label><label>To <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8') ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="receipts.php">Clear</a></form>
     </div>
-
+    <div class="bulk-actions"><button class="btn btn-danger btn-sm" type="submit" form="bulkDeleteReceipts"><i class="fas fa-trash"></i> Delete selected</button></div>
+    <form method="post" id="bulkDeleteReceipts"><input type="hidden" name="action" value="bulk_delete_receipts"></form>
     <div class="table-wrap">
         <table id="rcp-table">
             <thead>
@@ -523,9 +522,8 @@ include 'includes/header.php';
 </div>
 
 <script>
-if (typeof filterTable === 'function') {
-    filterTable('rcp-search', 'rcp-table');
-}
+// app.js loads in the footer, after this script.
+document.addEventListener('DOMContentLoaded', () => filterTable('rcp-search', 'rcp-table'));
 
 async function sendReceiptEmail(receiptId, btn) {
     const original = btn.innerHTML;

@@ -280,7 +280,7 @@ include 'includes/header.php';
 <?php else: ?>
 <div class="quote-card no-print">
     <div class="quote-title">All Quotations</div>
-    <form class="period-filter" method="get"><label>From <input type="date" name="date_from" value="<?= h($dateFrom) ?>"></label><label>To <input type="date" name="date_to" value="<?= h($dateTo) ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="quotations.php">Clear</a></form>
+    <form class="filter-bar" method="get"><label>From <input type="date" name="date_from" value="<?= h($dateFrom) ?>"></label><label>To <input type="date" name="date_to" value="<?= h($dateTo) ?>"></label><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-ghost btn-sm" href="quotations.php">Clear</a></form>
     <div class="bulk-actions"><button class="btn btn-danger btn-sm" type="submit" form="bulkDeleteQuotes"><i class="fas fa-trash"></i> Delete selected</button><span><?= $quoteCount ?> quotations</span></div>
     <form method="post" id="bulkDeleteQuotes"><input type="hidden" name="action" value="bulk_delete_quotes"><div id="selectedQuoteIds"></div></form>
     <div class="table-wrap"><table class="quote-table"><thead><tr><th><input type="checkbox" id="selectAllQuotes" aria-label="Select all quotations on this page"></th><th>Quote #</th><th>Client</th><th>Quote Date</th><th>Total</th><th>Status</th><th class="quote-actions-col">Actions</th></tr></thead><tbody>
